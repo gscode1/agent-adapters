@@ -59,7 +59,8 @@ adapter code. If the project stops, the corpus and contract remain useful on the
   Decided 2026-12-07: the **R** lines of `docs/agents.md`. The codex session total waits for the smoke run.
 - [x] Minimal fake agent for the package's own tests (replay, argv/stdin/env capture, exit code,
   ignore-TERM, grandchild in its own group).
-- [ ] `scripts/smoke.mjs` (done) and one smoke run per agent on current CLIs, recorded in `versions.json`.
+- [x] `scripts/smoke.mjs` and one smoke run per agent on current CLIs, recorded in `versions.json`
+  (2026-12-07: claude haiku, codex and agy defaults, pi and opencode on DeepSeek).
 - [x] `npm pack`, install the tarball in a clean temp prefix, import from a plain `.mjs` on Node 20.
 - [ ] Publish `0.1.0` (ask the operator first).
 - Exit: check green; reconciliation decided in writing; smoke run of all five agents; `0.1.0` on npm.
