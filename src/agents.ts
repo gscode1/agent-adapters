@@ -1,6 +1,7 @@
 // The adapter table: one plain entry per agent (docs/design.md §4). Mechanics only: the caller's policy comes in
 // as CallOptions.args and env. Per-CLI facts behind each entry: docs/agents.md.
 // from potok src/agents.ts@df369e7
+import { num, obj, scan, str, tail, TRUNCATED, type Json } from "./scan.ts";
 
 export type AgentName = "pi" | "claude" | "agy" | "opencode" | "codex";
 
@@ -53,43 +54,17 @@ export interface Adapter {
   parse(out: string): Parsed; // pure; stdout and stderr together, matched per line
 }
 
-type Json = Record<string, unknown>;
-
 // from potok src/agents.ts@df369e7: a leading `-`, `@` or `/` makes the CLI read the prompt as a flag, a file or
 // a command, also on stdin; a space doesn't.
 function protect(prompt: string): string {
   return /^[-@/]/.test(prompt) ? ` ${prompt}` : prompt;
 }
 
-const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-const obj = (v: unknown): Json => (v && typeof v === "object" ? (v as Json) : {});
-const str = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
-const TRUNCATED = "response truncated: output token limit reached";
-
-// Every line on its own: JSON events, and the plain text agents print for login, flag and setup failures.
-// A JSON line torn by a kill is skipped.
-function scan(out: string): { events: Json[]; plain: string[] } {
-  const events: Json[] = [];
-  const plain: string[] = [];
-  for (const line of out.split("\n")) {
-    if (!line.startsWith("{")) {
-      if (line.trim()) plain.push(line);
-      continue;
-    }
-    try {
-      events.push(obj(JSON.parse(line)));
-    } catch {
-      // torn
-    }
-  }
-  return { events, plain };
-}
-
-// from potok src/agent.ts@df369e7 (plainTail)
-const tail = (plain: string[]): string => plain.slice(-5).map((l) => l.trim()).join(" | ").slice(-600);
-
-// from pi-projects src/agents.ts@0a24555: -m may not repeat and beats -c model=, so the caller's goes when model is set.
-const withoutModel = (a: string[]): string[] => a.filter((x, i) => !/^(-m|--model)(=|$)/.test(x) && !/^(-m|--model)$/.test(a[i - 1] ?? ""));
+// from pi-projects src/agents.ts@ec6494a: `--flag v` and `--flag=v`: the args without these flags, and the last value of one.
+const has = (flags: string[], x: string) => flags.some((f) => x === f || x.startsWith(`${f}=`));
+const without = (a: string[], flags: string[]): string[] => a.filter((x, i) => !has(flags, x) && !flags.includes(a[i - 1] ?? ""));
+const flagValue = (a: string[], flag: string): string | undefined =>
+  a.reduce<string | undefined>((v, x, i) => (x === flag ? (a[i + 1] ?? v) : x.startsWith(`${flag}=`) ? x.slice(flag.length + 1) : v), undefined);
 
 const cmd = (bin: string, args: string[], o: CallOptions, stdin: string, env: Record<string, string> = {}): Command => ({
   bin, args, env: { ...env, ...o.env }, stdin,
@@ -180,7 +155,8 @@ const codex: Adapter = {
   // codex assigns the thread id, so sessionId is only used to resume. `-`: the prompt is on stdin.
   command: (o) => cmd("codex", [
     "exec", ...(o.resume ? ["resume"] : []), "--json",
-    ...(o.model ? [...withoutModel(o.args ?? []), "-m", o.model] : (o.args ?? [])),
+    // -m may not repeat and beats -c model=, so the caller's goes when model is set.
+    ...(o.model ? [...without(o.args ?? [], ["-m", "--model"]), "-m", o.model] : (o.args ?? [])),
     ...(o.resume ? [o.sessionId] : []), "-",
   ], o, o.prompt),
   // The last agent_message is the answer. A top-level `error` can be a retry the turn survives, so turn.completed
