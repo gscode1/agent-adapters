@@ -38,6 +38,12 @@ decision.
 
 ## pi (1.8.0)
 
+- **M** An unknown model is only a stderr line, `Error: Model "<m>" not found.`, and exit 1 →
+  `no_final_event` with `plainTail` (smoke 1.8.0).
+- **P** The json stream echoes the system prompt, which holds every context file pi found (up to
+  `$TMPDIR/AGENTS.md` above a temp dir) and the skills list: a transcript or a recording carries them
+  unless the caller passes `--no-context-files --no-skills --no-prompt-templates`.
+
 - **M** Print: `pi -p --mode json --session-id <id> [--model m] [--thinking t]`, prompt on stdin (pi
   reads a piped stdin as the prompt outside rpc mode). `--session-id` creates the session if missing,
   per cwd.
@@ -62,7 +68,7 @@ decision.
   after a final `agent_end`, or 250 ms after a response with no `agent_start`, and auto-cancels UI
   dialog requests.
 
-## claude (2.1.337)
+## claude (2.1.337; smoke 2.1.339)
 
 - **M** `claude -p --output-format stream-json --verbose [--model m] [--effort t] [--json-schema s]
   (--session-id|--resume) <id>`, prompt on stdin. `--session-id` fails on an existing session,
@@ -79,6 +85,8 @@ decision.
   `{"type":"user","message":{"role":"user","content":text}}`. Read = replayed `user` with string
   content; settled = `result`. A line after `result` starts another model turn. EOF finishes the turn,
   waits for background tasks, exits 0. Prompts over 120 kB are accepted on stdin.
+- **M** `--resume` of a missing session: `result` with `error_during_execution: No conversation found with
+  session ID: <id>`, exit 1 → `agent_error` (smoke 2.1.339).
 - **M** `--resume <id> --tools ""` keeps the `StructuredOutput` tool of `--json-schema`.
 - **P** `--strict-mcp-config`, `--setting-sources project,local` (or `user`), `--permission-mode
   dontAsk|acceptEdits`, `--allowedTools`, `--disallowedTools Task,Agent,Monitor,CronCreate,CronDelete,
@@ -105,8 +113,8 @@ decision.
   reasoning, no cost; it is **cumulative over the session** (a resumed turn includes earlier turns):
   `caps.usageScope: "session"`.
 - **M** Unknown session on resume: only stderr `Error:` and exit 1 → `no_final_event` with `plainTail`.
-- **R** The session total is taken from memory of 0.174.0, not re-checked in phase 1: the smoke resume case
-  shows it (if confirmed, potok double-counts a codex re-ask, `potok/src/agent.ts:262-263`). A
+- **R** Confirmed by the smoke run on 0.174.0 (2026-12-07): the resume reported input 28780 after 14381
+  for the first call. So potok double-counts a codex re-ask (`potok/src/agent.ts:262-263`); fix it in phase 2. A
   `turn.failed` without a message keeps the earlier `error` text (pi-projects).
 - **P** `--ignore-user-config` (drops config.toml, MCP servers, model_provider and project trust; keeps
   login), `--skip-git-repo-check`, `--disable hooks|plugins|apps|shell_tool|unified_exec`,
@@ -158,6 +166,8 @@ decision.
 - **R** `length` finish: error "response truncated" (potok, as pi; pi-projects took it as success). A last
   `step_finish` with `tool-calls` is not the end; any other reason but `stop` is an error.
   `caps.cleanExit` as potok: pi-projects did not require exit 0.
+- **P** With bash denied, a model searches Code Mode (`execute`) for another way to run shell; the search
+  offers `tools.automation.create`, which runs shell later (smoke 2.4.4, DeepSeek). Deny `automation_*` too.
 - **P** `--auto`, `--archived`, `OPENCODE_CONFIG_DIR` (an empty dir drops plugins and MCP; opencode
   mkdirs it, and `/var/empty` does not exist on Debian/Ubuntu), `OPENCODE_CONFIG_CONTENT`,
   `OPENCODE_PERMISSION`.

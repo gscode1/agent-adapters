@@ -51,6 +51,48 @@
       "source": "potok test/fixtures@df369e7 agy-schema-first.jsonl"
     }
   },
+  "agy/smoke-bad-model.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "agy/smoke-denied.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "agy/smoke-killed.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "agy/smoke-missing-session.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "agy/smoke-ok.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "agy/smoke-resume.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
   "agy/tool.jsonl": {
     "recorded": {
       "version": "1.5.25",
@@ -118,6 +160,48 @@
       "source": "potok test/fixtures@df369e7 claude-schema-ok.jsonl"
     }
   },
+  "claude/smoke-bad-model.jsonl": {
+    "recorded": {
+      "version": "2.1.339",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "claude/smoke-denied.jsonl": {
+    "recorded": {
+      "version": "2.1.339",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "claude/smoke-killed.jsonl": {
+    "recorded": {
+      "version": "2.1.339",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "claude/smoke-missing-session.jsonl": {
+    "recorded": {
+      "version": "2.1.339",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "claude/smoke-ok.jsonl": {
+    "recorded": {
+      "version": "2.1.339",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "claude/smoke-resume.jsonl": {
+    "recorded": {
+      "version": "2.1.339",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
   "claude/two-results.jsonl": {
     "recorded": {
       "version": null,
@@ -162,6 +246,48 @@
       "version": null,
       "date": "2026-12-06",
       "source": "pi-projects test/fixtures@0a24555 codex-ok.jsonl"
+    }
+  },
+  "codex/smoke-bad-model.jsonl": {
+    "recorded": {
+      "version": "0.174.0",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "codex/smoke-denied.jsonl": {
+    "recorded": {
+      "version": "0.174.0",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "codex/smoke-killed.jsonl": {
+    "recorded": {
+      "version": "0.174.0",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "codex/smoke-missing-session.jsonl": {
+    "recorded": {
+      "version": "0.174.0",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "codex/smoke-ok.jsonl": {
+    "recorded": {
+      "version": "0.174.0",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "codex/smoke-resume.jsonl": {
+    "recorded": {
+      "version": "0.174.0",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
     }
   },
   "codex/tool.jsonl": {
@@ -227,6 +353,48 @@
       "source": "potok test/fixtures@df369e7 opencode-schema-first.jsonl"
     }
   },
+  "opencode/smoke-bad-model.jsonl": {
+    "recorded": {
+      "version": "2.4.4",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "opencode/smoke-denied.jsonl": {
+    "recorded": {
+      "version": "2.4.4",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "opencode/smoke-killed.jsonl": {
+    "recorded": {
+      "version": "2.4.4",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "opencode/smoke-missing-session.jsonl": {
+    "recorded": {
+      "version": "2.4.4",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "opencode/smoke-ok.jsonl": {
+    "recorded": {
+      "version": "2.4.4",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "opencode/smoke-resume.jsonl": {
+    "recorded": {
+      "version": "2.4.4",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
   "opencode/tool.jsonl": {
     "recorded": {
       "version": "2.4.4",
@@ -260,6 +428,48 @@
       "version": null,
       "date": "2026-12-05",
       "source": "pi-projects test/fixtures@0a24555 pi-ok.jsonl (same file in potok test/fixtures@df369e7)"
+    }
+  },
+  "pi/smoke-bad-model.jsonl": {
+    "recorded": {
+      "version": "1.8.0",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "pi/smoke-denied.jsonl": {
+    "recorded": {
+      "version": "1.8.0",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "pi/smoke-killed.jsonl": {
+    "recorded": {
+      "version": "1.8.0",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "pi/smoke-missing-session.jsonl": {
+    "recorded": {
+      "version": "1.8.0",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "pi/smoke-ok.jsonl": {
+    "recorded": {
+      "version": "1.8.0",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "pi/smoke-resume.jsonl": {
+    "recorded": {
+      "version": "1.8.0",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
     }
   }
 }

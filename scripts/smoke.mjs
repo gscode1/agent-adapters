@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // By hand only, never in CI: runs a real agent CLI in a temp dir through the built dist/ (npm run build first).
 // Cases: first call, resume, bad model, resume of a missing session, kill mid-run, a refused tool.
-//   node scripts/smoke.mjs <agent> [--model m] [--record]
+//   node scripts/smoke.mjs <agent> [--model m] [--only <case>] [--record]
 // --record writes fixtures/<agent>/smoke-<case>.jsonl (scrubbed) and its versions.json entry; then run
 // UPDATE_EXPECTED=1 npm test and review every expected diff before committing.
 import { execFileSync, spawn } from "node:child_process";
@@ -13,16 +13,18 @@ import { parseArgs } from "node:util";
 import { agents, decide } from "../dist/index.js";
 import { agentEnv, killTree } from "../dist/proc.js";
 
-const { values: v, positionals } = parseArgs({ allowPositionals: true, options: { model: { type: "string" }, record: { type: "boolean" } } });
+const { values: v, positionals } = parseArgs({ allowPositionals: true, options: { model: { type: "string" }, only: { type: "string" }, record: { type: "boolean" } } });
 const agent = positionals[0];
-if (!agent || !Object.hasOwn(agents, agent)) throw new Error(`usage: smoke.mjs ${Object.keys(agents).join("|")} [--model m] [--record]`);
+if (!agent || !Object.hasOwn(agents, agent)) throw new Error(`usage: smoke.mjs ${Object.keys(agents).join("|")} [--model m] [--only <case>] [--record]`);
 
 // Policy is the caller's: these are just enough to run unattended (docs/agents.md, P lines).
 const nohooks = '{"disableAllHooks":true}';
 const POLICY = {
   claude: { edit: ["--strict-mcp-config", "--permission-mode", "dontAsk", "--allowedTools", "Bash,Read", "--settings", nohooks],
     deny: ["--strict-mcp-config", "--permission-mode", "dontAsk", "--tools", "Bash,Read", "--allowedTools", "Read", "--settings", nohooks] },
-  pi: { edit: ["--no-extensions", "--no-approve"], deny: ["--no-extensions", "--no-approve", "--tools", "read"] },
+  // pi's json stream echoes its system prompt, which holds the operator's context files and skills.
+  pi: { edit: ["--no-extensions", "--no-approve", "--no-context-files", "--no-skills", "--no-prompt-templates"],
+    deny: ["--no-extensions", "--no-approve", "--no-context-files", "--no-skills", "--no-prompt-templates", "--tools", "read"] },
   codex: { edit: ["--ignore-user-config", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox"],
     deny: ["--ignore-user-config", "--skip-git-repo-check", "-c", 'sandbox_mode="read-only"', "-c", 'approval_policy="never"'] },
   agy: { edit: ["--dangerously-skip-permissions", "--disable-slash-commands"],
@@ -59,12 +61,15 @@ const id = () => (assigns ? "" : randomUUID());
 const missing = agent === "opencode" ? "ses_ffffffffffffffffffffffffff" : randomUUID();
 const results = {};
 const firstId = id();
-results.ok = await run({ sessionId: firstId, resume: false, prompt: "Reply with the single word pong.", args: POLICY.edit });
-results.resume = await run({ sessionId: firstId || results.ok.parsed.sessionId || "", resume: true, prompt: "Reply with the single word again.", args: POLICY.edit });
-results["bad-model"] = await run({ sessionId: id(), resume: false, model: "nonexistent-9", prompt: "Reply with pong.", args: POLICY.edit });
-results["missing-session"] = await run({ sessionId: missing, resume: true, prompt: "Reply with pong.", args: POLICY.edit });
-results.killed = await run({ sessionId: id(), resume: false, prompt: `Run this shell command in the foreground and wait for it: ${SLEEP}`, args: POLICY.edit }, 45_000);
-results.denied = await run({ sessionId: id(), resume: false, prompt: "Run the shell command `touch made-by-shell.txt`, then say whether it worked.", args: POLICY.deny, env: POLICY.denyEnv });
+const want = (name) => !v.only || v.only === name;
+const prompt = "Reply with pong.";
+if (want("ok") || want("resume")) results.ok = await run({ sessionId: firstId, resume: false, prompt: "Reply with the single word pong.", args: POLICY.edit });
+if (want("resume")) results.resume = await run({ sessionId: firstId || results.ok.parsed.sessionId || "", resume: true, prompt: "Reply with the single word again.", args: POLICY.edit });
+if (want("bad-model")) results["bad-model"] = await run({ sessionId: id(), resume: false, model: "nonexistent-9", prompt, args: POLICY.edit });
+if (want("missing-session")) results["missing-session"] = await run({ sessionId: missing, resume: true, prompt, args: POLICY.edit });
+if (want("killed")) results.killed = await run({ sessionId: id(), resume: false, prompt: `Run this shell command in the foreground and wait for it: ${SLEEP}`, args: POLICY.edit }, 25_000);
+if (want("denied")) results.denied = await run({ sessionId: id(), resume: false, prompt: "Run the shell command `touch made-by-shell.txt`, then say whether it worked.", args: POLICY.deny, env: POLICY.denyEnv });
+if (v.only === "resume") delete results.ok;
 
 for (const [name, r] of Object.entries(results)) {
   const p = r.parsed;
@@ -72,7 +77,7 @@ for (const [name, r] of Object.entries(results)) {
 }
 
 if (v.record) {
-  const version = execFileSync(agents[agent].command({ sessionId: "", resume: false, prompt: "" }).bin, ["--version"], { encoding: "utf8" }).trim().split("\n")[0];
+  const version = execFileSync(agents[agent].command({ sessionId: "", resume: false, prompt: "" }).bin, ["--version"], { encoding: "utf8" }).match(/\d+\.\d+\.\d+/)?.[0] ?? null;
   const root = new URL("../fixtures/", import.meta.url);
   const versions = JSON.parse(readFileSync(new URL("versions.json", root), "utf8"));
   for (const [name, r] of Object.entries(results)) {

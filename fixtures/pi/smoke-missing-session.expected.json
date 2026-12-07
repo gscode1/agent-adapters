@@ -1,0 +1,15 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "pong",
+  "answer": "pong",
+  "denied": [],
+  "usage": {
+    "input": 1610,
+    "output": 36,
+    "cost": 0.0002326
+  },
+  "plainTail": "Warning: No project session found with id 'f744f0c8-ddbd-4411-81ba-e1d8dc9c560c'; creating a new session with that id.",
+  "sessionId": "f744f0c8-ddbd-4411-81ba-e1d8dc9c560c",
+  "newSession": true
+}

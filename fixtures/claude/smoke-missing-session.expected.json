@@ -1,0 +1,15 @@
+{
+  "completed": true,
+  "error": "error_during_execution: No conversation found with session ID: 80cc8973-64b0-40a7-866a-dc8513d65a33",
+  "final": "",
+  "answer": "",
+  "schemaFailed": false,
+  "sessionId": "80cc8973-64b0-40a7-866a-dc8513d65a33",
+  "denied": [],
+  "usage": {
+    "input": 0,
+    "output": 0,
+    "cost": null
+  },
+  "plainTail": "No conversation found with session ID: 80cc8973-64b0-40a7-866a-dc8513d65a33"
+}

@@ -1,0 +1,2 @@
+error: conversation "ed57667d-72ce-4516-a70f-8c7c3202cf31" not found
+{"event":"result","result":{"conversation_id":"ed57667d-72ce-4516-a70f-8c7c3202cf31","status":"ERROR","response":"","error":"conversation \"ed57667d-72ce-4516-a70f-8c7c3202cf31\" not found","duration_seconds":0.000071916,"num_turns":0,"usage":{"input_tokens":0,"output_tokens":0,"thinking_tokens":0,"cache_read_tokens":0,"total_tokens":0},"finished_reason":"error"}}
