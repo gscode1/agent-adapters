@@ -1,7 +1,8 @@
 # agent-adapters design
 
 The one design page. Settled 2026-12-07 from a three-repo study (potok `df369e7`, pi-projects
-`0a24555`, pi-tick `2308c6d`), a Fable draft, an independent Fable review and operator decisions (§8).
+`0a24555`, pi-tick `2308c6d`; pi-projects re-read at `ec6494a` (0.7.0) for agy ACP), a Fable draft,
+an independent Fable review and operator decisions (§8).
 `docs/plan.md` has the phases; `docs/agents.md` has the per-CLI facts.
 
 ## 1. Why
@@ -35,7 +36,9 @@ module with one recorded corpus fixes that.
 | pid-proof helpers, `claudeSessionExists` | package `./proc` in 0.2 (pi-projects only) |
 | agy conversation cleanup with the id guard | package `./proc` in 0.3 (pi-tick only) |
 | Stdin live codec (pi rpc, claude stream-json input) | package `live` field in 0.2 |
-| opencode serve script + HTTP, agy ACP, codex app-server | pi-projects |
+| ACP: request builders and the parser, shared by every agent that speaks it; agy's `acp` entry | package in 0.2 (§6) |
+| ACP client (request ids, waiters, supersede and settle state, answers to the agent's requests) | pi-projects |
+| opencode serve script + HTTP, codex app-server | pi-projects |
 | Spawn loop (`run()`, `pp-run`, `runAttempt`) | each consumer, for good (§8 item 7) |
 | Rendering transcripts | each consumer |
 | Schema prompt suffix, fenced-JSON reader, ajv check, re-ask | potok |
@@ -55,6 +58,10 @@ module with one recorded corpus fixes that.
 - Knowledge about policy (agy deny kinds, codex `-c` keys on resume, claude hooks) is shared as text in
   `docs/agents.md`, not as presets. Reconsider presets only when two consumers carry the same fragment
   for a month.
+- ACP: the agent's ACP argv refuses some print flags (`agy acp` exits on `--model`, `--effort`,
+  `--settings`). The package turns model and thinking into ACP config options and strips the model and
+  effort flags from `args` (as codex `-m`). It never strips `--settings`: a caller's deny must fail
+  loudly, not vanish.
 
 ## 4. Contract (v0.1)
 
@@ -123,6 +130,7 @@ export function decide(agent: AgentName, o: { resume: boolean }, end: Ending, p:
 
 - `parse` must work without `command()`: pi-projects' live opencode builds its own argv, and pi-tick
   decides in phase 4 whether it uses `command()` at all.
+- From 0.2 `parse` takes both streams of an agent with ACP: a `jsonrpc` line marks ACP.
 - `decide` returns a kind only. Each consumer words its own message (their tests assert different text).
 - `protect()` (leading space before a prompt that starts with `-`, `@` or `/`) and `newSessionId()` stay
   internal in v0.1.
@@ -154,6 +162,9 @@ null when the stream reports none.
   thinking 50); never add thinking again.
 - pi: sum over all `message_end` events of the run, with cache and cost.
 - claude: per-call cost from `model_usage_since_last_result[*].costUSD` (`total_cost_usd` is cumulative).
+- ACP: the sum of every `session/prompt` answer's usage (each covers only its own model calls); input
+  with cached read and write. agy: `outputTokens` already includes `thoughtTokens` (recorded: 11132 +
+  166 = 11298, thought 106). Whether that holds for another agent is checked on its recording.
 
 ## 6. Seams for later additions
 
@@ -165,7 +176,11 @@ earlier callers see. Anything that does not fit a seam is a breaking change and 
 - New facts are optional `Parsed` fields. Planned: "a tool call was seen", "a line was torn" (pi-tick
   retry rule, 0.3).
 - Live delivery is an optional `live` field on the table entry. Protocol code only there, running state
-  in the caller, never mixed into `parse`.
+  in the caller, never mixed into `parse`. Two shapes: the stdin codec (`line`, `read`, `settled`; pi,
+  claude) and ACP (pure request builders; the caller owns ids and matching). ACP is one module shared by
+  the agents that speak it; an agent's entry adds only its ACP argv and config-option names. Print mode
+  stays the default; the caller picks ACP per call. agy gets ACP in 0.2; opencode (`opencode acp`, 2.4.4)
+  gets an entry only when a consumer uses it.
 - Incremental parsing is a second entry point next to `parse`: a per-run fold over lines, with `parse`
   defined as feeding it every line. The corpus asserts both agree.
 - New process helpers are new `./proc` exports.
@@ -212,3 +227,10 @@ earlier callers see. Anything that does not fit a seam is a breaking change and 
 11. `OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT`, `OPENCODE_CONFIG_DIR`, `OPENCODE_PERMISSION` are potok
     policy, not nesting markers: they are not in the shared `agentEnv`.
 12. Budget for 0.1: about 650 source and 700 test lines.
+13. ACP is mechanics and a shared protocol, not an agy feature: request builders and the parser land in
+    0.2, with `live` allowed two shapes (stdin codec and ACP) and agy as the first ACP agent; other
+    agents opt in by an entry when a consumer needs it. The JSON-RPC client stays in pi-projects. MCP
+    cannot be denied under `agy acp` (agy #1966): pi-projects' accepted risk, expected to be fixed in
+    agy; the package passes `args` through untouched so the deny returns without a release (operator,
+    2026-12-07).
+14. Budget for 0.2: about 800 source and 850 test lines (operator, 2026-12-07).

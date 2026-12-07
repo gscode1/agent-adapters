@@ -84,32 +84,40 @@ Before: tag potok v1 (it is `0.0.0` with no tag; it needs its first release flow
 
 ## Phase 3: package v0.2, then pi-projects migrates
 
-Package first, released as `0.2.0`; potok bumps with no code change (proof of additivity):
+Line references to pi-projects in this phase are at `0a24555` unless marked; re-pin them when the phase
+starts. Package first, released as `0.2.0`; potok bumps with no code change (proof of additivity):
 
 - [ ] `thinking` (pi `--thinking`, claude/codex `--effort`, as pi-projects `src/agents.ts:126-225`).
 - [ ] `callerSession` for opencode: `--session <id>` on every call, no `--fork` (decision 7).
 - [ ] `live` field with the stdin codec for pi (rpc, `streamingBehavior: "steer"`) and claude
   (`--input-format stream-json --replay-user-messages`): `line`, `read`, `settled`, pure.
+- [ ] ACP (decision 13): shared request builders (`initialize`, `session/new`, `session/load`,
+  `session/set_config_option`, `session/prompt`) and parser, from pi-projects `src/agents.ts@ec6494a`;
+  agy's entry (`agy acp`, `model` then `thought_level` as config options); fixtures `agy-acp-steer`,
+  `agy-acp-load`. Fix: pi-projects adds `thoughtTokens` to output a second time.
 - [ ] `./proc`: `processStart`, `isPidAlive`, `isSameProcess`, `isProvenProcess`, `claudeSessionExists`.
 - [ ] Export `protect` if pi-projects' live opencode argv needs it. Live-mode fixtures.
+- [ ] `scripts/smoke.mjs`: a small ACP client to record agy, and the agy deny probe (does `agy acp`
+  take `--settings`; does a deny block an MCP call), run on every agy upgrade (agy #1966).
 
 Then pi-projects:
 
-- [ ] Keeps: policy args, `agentArgs`, `noContext`, the opencode serve script and HTTP client, `pp-run`,
-  `finish()` causes, `view.ts`, the Rex argv patch (`rex.ts:224-225`; the session file is on the host).
-- [ ] Loses: parsers, mechanics argv, `agentEnv`, kill and pid code, the codex case in `footer.ts:38`
-  (use `caps.usageScope`).
+- [ ] Keeps: policy args, `agentArgs`, `noContext`, the opencode serve script and HTTP client, `pp-run`
+  with its ACP client, the dropping of `--settings` for local agy turns, `finish()` causes, `view.ts`, the Rex argv patch (`rex.ts:224-225`; the session file is on the host).
+- [ ] Loses: parsers (incl. `parseAcp`), mechanics argv, `agentEnv`, kill and pid code, the codex case
+  in `footer.ts:38` (use `caps.usageScope`).
 - [ ] Print turns: prompt on stdin via `RunSpec.stdin` (holds `Command.stdin`), about 3 lines in
   `pp-run.ts:127-129`; 120 kB guard (`threads.ts:102`) only for live opencode; rename the remote op
   `launch` → `launch2` so an old host refuses (decision 8).
 - [ ] Behaviour changes to list in the changelog: a finished answer now beats the deadline
-  (`pp-run.ts:75` today); opencode needs exit 0; agy output tokens drop; the agy/opencode verdict
-  changes decided in phase 1.
+  (`pp-run.ts:75` today); opencode needs exit 0; agy output tokens drop (print and ACP); the
+  agy/opencode verdict changes decided in phase 1.
 - [ ] Optional: detect a lost opencode session in live turns from the inbox call (`pp-run.ts:164`,
   about 4 lines) — needs a smoke run first.
 - [ ] Update pi-projects `docs/design.md` and `docs/midturn-pp-send.md` §8; new budget from real numbers.
 - Exit: pi-projects `check` green; smoke per agent (start, resume, deadline kill, a mid-turn message for
-  pi, claude, opencode; a stdin print turn through setup and caffeinate, also on a Rex host; an old host
+  pi, claude, opencode, agy; an agy `session/load` of a print-mode
+  conversation; a stdin print turn through setup and caffeinate, also on a Rex host; an old host
   refuses `launch2`); released; two weeks of daily use.
 
 ## Phase 4: package v0.3, then pi-tick migrates
