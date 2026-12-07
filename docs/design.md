@@ -1,0 +1,213 @@
+# agent-adapters design
+
+The one design page. Settled 2026-12-07 from a three-repo study (potok `df369e7`, pi-projects
+`0a24555`, pi-tick `2308c6d`), a Fable draft, an independent Fable review and operator decisions (§8).
+`docs/plan.md` has the phases; `docs/agents.md` has the per-CLI facts.
+
+## 1. Why
+
+potok, pi-projects and pi-tick each carried their own adapters for the same CLIs. potok's were copied
+from pi-projects; pi-tick's grew separately. The copies diverged in exactly the places that are hard
+to get right: session flags, usage semantics, lost-session detection, env scrub, process kill. One
+module with one recorded corpus fixes that.
+
+## 2. Terms
+
+- **adapter**: one table entry per agent: `caps`, `command()`, `parse()`.
+- **mechanics**: flags and env that decide the output stream, sessions, model and prompt delivery.
+  Owned by the package.
+- **policy**: permissions, tool lists, sandbox, MCP, hooks, settings sources, context files. Owned by
+  each consumer, passed in as `args`/`env`.
+- **consumer**: potok, pi-projects, pi-tick.
+- **corpus**: the recorded output streams with their expected `Parsed`.
+- **run**: one CLI invocation, start to exit.
+
+## 3. Scope
+
+| Item | Where |
+|---|---|
+| Stream parsing per agent (`parse`) | package |
+| Usage and cost mapping, one meaning (§5) | package |
+| Mechanics argv and env (`command`), incl. `--fork` for an opencode resume | package |
+| Policy argv and env | each consumer, passed as `CallOptions.args`/`env` |
+| Outcome precedence (`decide`) | package; potok and pi-projects call it, pi-tick keeps its own `buildRunRecord` |
+| `agentEnv`, `treeGroups`, `killTree`, `keepAwake` | package (`./proc`) |
+| pid-proof helpers, `claudeSessionExists` | package `./proc` in 0.2 (pi-projects only) |
+| agy conversation cleanup with the id guard | package `./proc` in 0.3 (pi-tick only) |
+| Stdin live codec (pi rpc, claude stream-json input) | package `live` field in 0.2 |
+| opencode serve script + HTTP, agy ACP, codex app-server | pi-projects |
+| Spawn loop (`run()`, `pp-run`, `runAttempt`) | each consumer, for good (§8 item 7) |
+| Rendering transcripts | each consumer |
+| Schema prompt suffix, fenced-JSON reader, ajv check, re-ask | potok |
+| Retry rules | pi-tick (package may later expose facts) |
+| Result files, run records, exit codes, error messages | each consumer |
+| Binary lookup, `command` adapter, taskflow, guards | each consumer |
+| Recorded fixtures | package (the main asset) |
+
+### Mechanics vs policy rules
+
+- Mechanics never emit a flag that policy also needs and the CLI accepts only once: `--settings`,
+  `--permission-mode`, `--allowedTools`, `--tools`, `--setting-sources`, `OPENCODE_CONFIG_CONTENT`.
+- Mechanics do emit what parse or kill correctness needs, even if it looks like policy: claude
+  `--verbose`, opencode `--standalone`, `OPENCODE_DISABLE_FILEWATCHER=1`.
+- `args` go before the model and session flags, so the caller's model wins. For codex the package
+  strips `-m/--model` from `args` when `model` is set (`-m` cannot repeat and beats `-c`).
+- Knowledge about policy (agy deny kinds, codex `-c` keys on resume, claude hooks) is shared as text in
+  `docs/agents.md`, not as presets. Reconsider presets only when two consumers carry the same fragment
+  for a month.
+
+## 4. Contract (v0.1)
+
+```ts
+export type AgentName = "pi" | "claude" | "agy" | "opencode" | "codex";
+
+export interface CallOptions {
+  sessionId: string;             // "" with resume false: the agent assigns the id (agy, codex, opencode)
+  resume: boolean;               // the caller's intent; the package never guesses and does no I/O
+  model?: string;
+  schema?: string;               // JSON Schema text; used only where the CLI checks it (claude --json-schema)
+  args?: string[];               // the caller's policy flags
+  env?: Record<string, string>;  // the caller's policy env
+  prompt: string;
+}
+
+export interface Command {
+  bin: string;                   // default binary name; the caller may replace it with a resolved path
+  args: string[];
+  env: Record<string, string>;   // mechanics env + CallOptions.env; apply on top of agentEnv()
+  stdin: string | null;          // text to write, then close; null: open no pipe (keeps an argv option additive)
+}
+
+export interface Usage {
+  input: number;                 // every prompt token of this run, cache reads and writes included
+  output: number;                // every generated token of this run, reasoning included
+  cost: number | null;           // USD for this run; null = not reported; 0 is a real value
+}
+
+export interface Parsed {
+  completed: boolean;            // the agent's own end event was seen
+  error: string | null;          // the agent's own verdict; completed && !error is success
+  final: string;                 // all final texts joined (claude can emit several results)
+  answer: string;                // the last final message alone
+  structured?: unknown;          // set by agents that check the schema themselves
+  schemaFailed?: boolean;
+  sessionId?: string;            // as the stream reports it; also for a killed run when the first event has it
+  newSession?: boolean;          // the agent found no session and started an empty one
+  denied: string[];              // refused tools: reported, not a failure
+  usage: Usage | null;
+  plainTail: string;             // the last 5 non-JSON lines: login, flag and setup failures
+}
+
+export interface Caps {
+  usageScope: "run" | "session"; // "session": the CLI reports only a session total (codex)
+  schemaFlag: boolean;           // the CLI checks a schema itself; else the caller adds its own prompt suffix
+  cleanExit: boolean;            // the final event counts only when the agent exits 0 (opencode)
+}
+
+export interface Adapter {
+  caps: Caps;
+  command(o: CallOptions): Command;  // pure
+  parse(out: string): Parsed;        // pure; stdout and stderr together, matched per line
+}
+export const agents: Record<AgentName, Adapter>;
+
+export interface Ending {          // what the caller's spawn loop observed
+  spawnError?: string;
+  stop?: string;                   // the caller's own label: "killed", "timeout", "idle_timeout", ...
+  code: number | null;
+  signal: string | null;
+}
+export type OutcomeKind = "ok" | "spawn_error" | "session_lost" | "stopped" | "agent_error" | "no_final_event";
+export function decide(agent: AgentName, o: { resume: boolean }, end: Ending, p: Parsed): OutcomeKind;
+```
+
+- `parse` must work without `command()`: pi-projects' live opencode builds its own argv, and pi-tick
+  decides in phase 4 whether it uses `command()` at all.
+- `decide` returns a kind only. Each consumer words its own message (their tests assert different text).
+- `protect()` (leading space before a prompt that starts with `-`, `@` or `/`) and `newSessionId()` stay
+  internal in v0.1.
+- `./proc` v0.1 exports: `agentEnv(base?)`, `treeGroups`, `killTree(pid, graceMs?)`, `keepAwake`.
+
+### Outcome precedence
+
+1. `spawn_error`.
+2. `session_lost`: `resume && newSession`. pi answers normally from an empty session, so this must come
+   before `ok`.
+3. `ok`: `completed && !error`, and exit 0 when `caps.cleanExit`. A finished answer stands even when a
+   kill or deadline came after it.
+4. `stopped`: the caller's stop label. Beats the error text agy and codex print on SIGTERM.
+5. `agent_error`: `parsed.error`.
+6. `no_final_event`: with the exit code or signal and `plainTail`.
+
+Caller-only causes wrap this call: pi-projects' stop marker, setup and lost wrapper; potok's
+`schema_invalid`. pi-tick does not call `decide` (§8 item 6).
+
+## 5. Usage semantics
+
+`usage` is this run's tokens: input with cache, output with reasoning, cost in USD or null.
+
+- codex reports only the session total (`caps.usageScope: "session"`); the caller subtracts or shows it
+  as a total.
+- agy's `result.usage` is cumulative; the parser sums this run's finished `agent_response` steps.
+  `output_tokens` already includes `thinking_tokens` (recorded: input 13287 + output 97 = total 13384,
+  thinking 50); never add thinking again.
+- pi: sum over all `message_end` events of the run, with cache and cost.
+- claude: per-call cost from `model_usage_since_last_result[*].costUSD` (`total_cost_usd` is cumulative).
+
+## 6. Seams for later additions
+
+Each addition lands in the package phase just before its consumer migrates and must not change what
+earlier callers see. Anything that does not fit a seam is a breaking change and needs its own decision.
+
+- New call options are optional `CallOptions` fields with today's behaviour as default. Planned:
+  `thinking`, `live`, `callerSession` (pi-projects, 0.2); a session-less call (pi-tick, 0.3).
+- New facts are optional `Parsed` fields. Planned: "a tool call was seen", "a line was torn" (pi-tick
+  retry rule, 0.3).
+- Live delivery is an optional `live` field on the table entry. Protocol code only there, running state
+  in the caller, never mixed into `parse`.
+- Incremental parsing is a second entry point next to `parse`: a per-run fold over lines, with `parse`
+  defined as feeding it every line. The corpus asserts both agree.
+- New process helpers are new `./proc` exports.
+
+## 7. Package shape
+
+- npm `@gscode1/agent-adapters`, repo `gscode1/agent-adapters`, public, MIT.
+- `src/agents.ts` (table), `src/outcome.ts` (`decide`), `src/proc.ts`, `src/index.ts`. Exports: `.`
+  (table, types, `decide`) and `./proc`. A fixture path export may be added for consumers' own tests.
+- Build: `tsc` to `dist/*.js` + `.d.ts`, ES2022 ESM, `"type": "module"`, `engines.node >= 20.6`, no
+  `node:` API newer than Node 20.
+- Versioning: semver, `0.x` until pi-tick has migrated (breaking = minor bump in `0.x`), `1.0.0` after.
+  Consumers pin exactly. No run-time CLI version gate; `fixtures/versions.json` records what was tested.
+- Corpus and tests: every fixture against its expected `Parsed`; every fixture truncated at each line
+  never throws and never reports success without the end event; golden `command()` output per agent
+  for first call, resume, model, schema, `args`, `env`; `agentEnv` keep/drop lists; `killTree` against a
+  child that ignores TERM and a grandchild in its own group; the `decide` precedence table, including
+  "resume, newSession, completed, no error → session_lost".
+- `scripts/smoke.mjs <agent> [--record]`: real CLI in a temp dir on a cheap model: first call, resume,
+  bad model, resume of a missing session, kill mid-run, a refused tool. By hand on every CLI upgrade and
+  before each minor release.
+
+## 8. Decisions
+
+1. Extract into one package, built first, seeded from potok; consumers migrate one at a time: potok,
+   then pi-projects, then pi-tick (operator, 2026-12-07).
+2. v0.1 = contract + print-mode adapters for all five agents. Consumer-specific capabilities land just
+   before that consumer migrates (operator).
+3. Policy argv stays per tool; mechanics argv moves with the parser. Amends potok `docs/design.md:323`
+   and pi-projects `docs/midturn-pp-send.md` §8 in their migration PRs (operator).
+4. Name `@gscode1/agent-adapters`, public npm (operator).
+5. The pinned dependency does not count toward a consumer's line budget; each budget drops by the lines
+   that leave, set in the migration PR from real numbers (coordinator, delegated by operator).
+6. Phases 0 and 1 start now; potok is tagged v1 before it migrates. Development of the three consumers
+   is frozen until the package work is done (operator).
+7. opencode in pi-projects keeps its caller-chosen `ses_` id without `--fork`, via `callerSession` in
+   0.2; potok's scheme (opencode assigns the id, resume with `--fork`) is the default (Fable, accepted).
+8. pi-projects print turns move the prompt to stdin; no prompt-in-argv option. Its Rex remote op is
+   renamed so an older host refuses. Live opencode keeps its own argv (Fable, accepted).
+9. pi-tick 0.6.0 takes summed pi usage with cache and cost, the env scrub for pi/claude/agy children
+   only, and tree kill. It keeps its own outcome order and exit codes 124/143 and does not call
+   `decide` (Fable, accepted).
+10. potok's `run()` stays in potok; spawn loops are per consumer (Fable, accepted).
+11. `OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT`, `OPENCODE_CONFIG_DIR`, `OPENCODE_PERMISSION` are potok
+    policy, not nesting markers: they are not in the shared `agentEnv`.
+12. Budget for 0.1: about 650 source and 700 test lines.

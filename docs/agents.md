@@ -1,0 +1,151 @@
+# Per-CLI facts
+
+What each CLI does in headless use, as verified by the consumers. Each fact names the CLI version it
+was seen on. Flags here are a guide; the golden `command()` tests are the truth. When a CLI upgrade
+changes a fact, re-record with `scripts/smoke.mjs --record` and update this page in the same PR.
+
+Sources: potok `src/agents.ts`, `docs/design.md` (`df369e7`); pi-projects `src/agents.ts`,
+`docs/design.md`, `docs/midturn-pp-send.md` (`0a24555`); pi-tick `extensions/tick/bin/agents/*.mjs`.
+Marked **M** = mechanics (package), **P** = policy (caller), **D** = to decide in phase 1
+reconciliation (`docs/plan.md`).
+
+## Common
+
+- **M** A prompt starting with `-`, `@` or `/` is read as a flag, a file or a command, also on stdin;
+  a leading space prevents it (`protect`). claude swallows a leading `/` even with
+  `--disable-slash-commands` (2.1.333).
+- **M** Spawn throws E2BIG synchronously for a prompt in argv over 128 KiB on Linux (~1 MiB macOS).
+  Hence prompts on stdin.
+- **M** The agent may spawn commands in their own process groups (claude runs each Bash command in its
+  own group). `killTree` lists every descendant's group before SIGTERM (children reparent to pid 1 once
+  the agent dies), waits a grace period, lists again, then SIGKILL.
+- **M** Nesting markers make a nested agent misbehave (claude fails to authenticate under `CLAUDECODE`).
+  `agentEnv` drops: `CLAUDECODE`, `AI_AGENT`, `AGENT`, `OPENCODE`, `OPENCODE_SESSION_ID`,
+  `OPENCODE_TERMINAL`, `PI_CODING_AGENT`, `PI_SESSION_ID`, `PI_SESSION_FILE`, `CLAUDE_CODE_*`,
+  `PI_CODING_AGENT_*`, `CODEX_{CI,SESSION_ID,THREAD_ID,TOOL_CALL_ID,VERSION,SANDBOX*}`,
+  `ANTIGRAVITY_{AGENT,AGENTAPI_EXE,CONVERSATION_ID,CSRF_TOKEN,LS_ADDRESS,LS_VERSION,SOURCE_METADATA,TRAJECTORY_ID}`,
+  `GIT_DIR` and related git variables; sets `GIT_TERMINAL_PROMPT=0`. Keeps logins:
+  `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_*` (not `*_FILE_DESCRIPTOR`), `PI_CODING_AGENT_DIR`,
+  `PI_CODING_AGENT_SESSION_DIR`. Source: potok `src/proc.ts:84-88`, minus the `OPENCODE_CONFIG*`/
+  `OPENCODE_PERMISSION` names (design §8 item 11).
+- **M** Two concurrent runs resuming one session are not refused: pi and claude silently fork the
+  session tree. Callers must hold one run per session.
+- **M** SIGKILL mid-stream leaves valid session files (the partial reply is lost). A torn last JSON line
+  is skipped by the parser.
+
+## pi (1.8.0)
+
+- **M** Print: `pi -p --mode json --session-id <id> [--model m] [--thinking t]`, prompt on stdin (pi
+  reads a piped stdin as the prompt outside rpc mode). `--session-id` creates the session if missing,
+  per cwd.
+- **M** On a resume of a missing session pi prints `Warning: No project session found with id '<id>';
+  creating a new session with that id.` on stderr and runs on. It prints the same on **every first
+  run** too, so it is an error only when the caller says `resume` (`session_lost`). Match per line,
+  tolerant of colour codes.
+- **M** Parse: answer = last assistant `message_end` text; `completed` = `agent_end`; usage = sum of
+  all `message_end` usage: input + cacheRead + cacheWrite, output, `cost.total`. stopReason `error` or
+  `aborted` is an error; `length` = "response truncated". pi exits 0 on a model error.
+- **M** rpc (live, 0.2): `--mode rpc`; stdin lines `{"type":"prompt","message":…,"streamingBehavior":"steer"}`
+  for the prompt and each delivery (a plain prompt while busy is refused; a refused prompt is a
+  `response` with `success:false`: completed + error). Read = user `message_end`; settled =
+  `agent_settled` or a refusal. stdin EOF aborts the running turn at once (exit 0, session still
+  resumable).
+- **P** `--no-extensions` (also drops built-in MCP), `--no-approve` (ignores trusted repo
+  `.pi/settings.json`, which can run shell), `--no-context-files`, `--tools …`/`--no-tools`.
+- pi-tick runs pi with `--no-session`, prompt in argv or rpc; it closes stdin on `agent_settled`, or 1 s
+  after a final `agent_end`, or 250 ms after a response with no `agent_start`, and auto-cancels UI
+  dialog requests.
+
+## claude (2.1.337)
+
+- **M** `claude -p --output-format stream-json --verbose [--model m] [--effort t] [--json-schema s]
+  (--session-id|--resume) <id>`, prompt on stdin. `--session-id` fails on an existing session,
+  `--resume` fails on a missing one, so the caller's `resume` must be right (pi-projects checks
+  `~/.claude/projects/*/<id>.jsonl`, or `$CLAUDE_CONFIG_DIR`). Flags are variadic: a prompt in argv
+  needs `--`.
+- **M** Parse: every `result` event counts (a background task adds a later one); `final` = all result
+  texts joined, `answer` = the last. `is_error` decides, not `subtype` (an unknown model gives
+  `subtype: "success"` with `is_error: true`). Cost = sum of
+  `model_usage_since_last_result[*].costUSD` (`total_cost_usd` is session-cumulative). Usage counts
+  cache tokens. `structured_output` from the last result that has one; `schemaFailed` on
+  `error_max_structured_output_retries`; `permission_denials` → `denied`.
+- **M** stream-json input (live, 0.2): `--input-format stream-json --replay-user-messages`; stdin
+  `{"type":"user","message":{"role":"user","content":text}}`. Read = replayed `user` with string
+  content; settled = `result`. A line after `result` starts another model turn. EOF finishes the turn,
+  waits for background tasks, exits 0. Prompts over 120 kB are accepted on stdin.
+- **M** `--resume <id> --tools ""` keeps the `StructuredOutput` tool of `--json-schema`.
+- **P** `--strict-mcp-config`, `--setting-sources project,local` (or `user`), `--permission-mode
+  dontAsk|acceptEdits`, `--allowedTools`, `--disallowedTools Task,Agent,Monitor,CronCreate,CronDelete,
+  ScheduleWakeup,RemoteTrigger`, `--tools`, `--settings '{"disableAllHooks":true}'` (project and local
+  settings load hooks that run shell), `--disable-slash-commands`, `--no-session-persistence`,
+  `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`. Path-scoped `Write(./**)` confines writes only when user settings
+  are dropped.
+- claude's Bash refuses a plain `sleep`; real kill tests use a Python sleep.
+- **D** Error text format differs between potok and pi-projects; pi-tick's denials carry the command,
+  `Parsed.denied` has names only.
+
+## codex (0.174.0)
+
+- **M** `codex exec [resume] --json [-m m | -c model="m"] [-c model_reasoning_effort="t"] [<thread id>] -`,
+  prompt on stdin (`-`). `exec resume` has no `-s`, so sandbox settings go through `-c`. `-m` cannot
+  repeat and beats `-c model=…`; strip `-m/--model` from caller `args` when `model` is set. Caller
+  `args` must be valid for both `exec` and `exec resume`.
+- **M** codex assigns the session id: `thread.started.thread_id`.
+- **M** Parse: answer = last `item.completed` `agent_message`; `turn.completed` = completed + usage;
+  `turn.failed` = error. A top-level `error` can be a retry the turn survives, so `turn.completed`
+  clears it; `error` items are config warnings. Usage: `input_tokens` includes cached, output includes
+  reasoning, no cost; it is **cumulative over the session** (a resumed turn includes earlier turns):
+  `caps.usageScope: "session"`.
+- **M** Unknown session on resume: only stderr `Error:` and exit 1 → `no_final_event` with `plainTail`.
+- **P** `--ignore-user-config` (drops config.toml, MCP servers, model_provider and project trust; keeps
+  login), `--skip-git-repo-check`, `--disable hooks|plugins|apps|shell_tool|unified_exec`,
+  `--dangerously-bypass-approvals-and-sandbox` (workspace-write blocks a worktree's `.git` and the
+  network), `-c sandbox_mode="read-only" -c approval_policy="never" …`. `--output-schema` needs
+  OpenAI-strict schemas, so the schema goes in the prompt (caller's suffix). `-c 'mcp_servers={}'`
+  does NOT drop user MCP servers.
+- `codex app-server` with full access writes a project trust entry into `CODEX_HOME/config.toml`
+  (`codex exec` writes nothing). Live mode is not built.
+
+## agy (1.5.25)
+
+- **M** `agy --input-format stream-json --output-format stream-json [--model m] [--effort t]
+  [--conversation <id>] -p=`; stdin is one line `{"event":"user","message":{"role":"user","content":…}}`
+  (plain piped stdin is ignored). A bare `-p` takes the next argument, hence `-p=` last.
+- **M** Events use the key `event`, not `type`, and nest the payload under their name. agy assigns the
+  id: `init` arrives first with it, so a killed run still has one.
+- **M** Parse: `result` ends the call. `result.usage` is cumulative over the conversation, so sum this
+  run's `step_update` `agent_response` steps with state DONE; `output_tokens` already includes
+  `thinking_tokens` (recorded: input 13287 + output 97 = total 13384, thinking 50). No cost. agy prints
+  `status: ERROR` also when killed by SIGTERM (the caller's stop label wins in `decide`).
+- **D** Error rule: potok fails any status but `SUCCESS`, pi-projects only `ERROR`. Killed run: potok
+  `final` = "", pi-projects and pi-tick keep the streamed text.
+- **M** Every run saves a conversation. `agy conversations clean --yes <id>` deletes it; **without an id
+  it deletes all conversations**, so validate the id first (pi-tick's guard; 0.3).
+- **P** `--dangerously-skip-permissions` (`--mode accept-edits` is no restriction: agy still reports
+  `always-proceed`), `--disable-slash-commands`, `--settings '{"permissions":{"deny":[…]}}'`. Deny rules
+  match only kinds (command, read_file, write_file, read_url, execute_url, download_url, mcp,
+  unsandboxed), not tool names: schedule, invoke_subagent, send_message, manage_task cannot be denied.
+  A later `--settings` in caller args replaces the deny. Repo `.agents/hooks.json` and global hooks
+  always run, even with every kind denied (potok refuses read-only mode for agy). `--json-schema` is
+  unreliable: agy's retry wrapped a wrong answer in the schema and it passed.
+- `agy acp` (live, not built) has no `--settings`, so an `mcp(*)` deny is lost there.
+
+## opencode (2.4.4)
+
+- **M** `opencode run --standalone --format json [-m m[#effort]] [--session <id> --fork]`, env
+  `OPENCODE_DISABLE_FILEWATCHER=1`, prompt on stdin. `--standalone` keeps the run killable (the shared
+  background service escapes kills). The filewatcher walks `/` and `$HOME` (~40 s). Thinking is a model
+  variant `model#effort`, dropped without a model.
+- **M** Sessions, default scheme (potok): opencode assigns the id; resume with `--session <id> --fork`;
+  a missing session fails with "Session not found". `callerSession` (pi-projects, 0.2): `--session
+  ses_<hex>` on every call, which creates a missing session silently. Ids must start with `ses`.
+- **M** Parse: no end event; `completed` when a `step_finish` reason is not `tool-calls`, or on an
+  `error` event; final = text of the last message (concatenated per messageID); usage = sum of
+  `step_finish` tokens (input + cache read/write, output + reasoning) and cost. `caps.cleanExit`: a
+  killed run can contain a `stop` step, so success also needs exit 0.
+- **D** `length` finish: error in potok, success in pi-projects.
+- **P** `--auto`, `--archived`, `OPENCODE_CONFIG_DIR` (an empty dir drops plugins and MCP; opencode
+  mkdirs it, and `/var/empty` does not exist on Debian/Ubuntu), `OPENCODE_CONFIG_CONTENT`,
+  `OPENCODE_PERMISSION`.
+- Live (pi-projects only): a private `opencode serve` with a random password and HTTP steer
+  (`POST /api/session/<id>/prompt {text, delivery:"steer", resume:false}`); stays in pi-projects.
