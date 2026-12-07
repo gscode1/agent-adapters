@@ -1,0 +1,56 @@
+{
+  "name": "@gscode1/agent-adapters",
+  "version": "0.0.0",
+  "description": "Drive coding-agent CLIs (pi, Claude Code, Codex, agy, opencode) headlessly with one result shape.",
+  "keywords": [
+    "coding-agent",
+    "claude-code",
+    "codex",
+    "opencode",
+    "pi",
+    "agents"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/gscode1/agent-adapters#readme",
+  "bugs": {
+    "url": "https://github.com/gscode1/agent-adapters/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gscode1/agent-adapters.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20.6"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./proc": {
+      "types": "./dist/proc.d.ts",
+      "default": "./dist/proc.js"
+    }
+  },
+  "files": [
+    "dist/",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "rm -rf dist && npm run build",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json",
+    "test": "node --test --test-timeout=60000 test/*.test.ts",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2"
+  }
+}
