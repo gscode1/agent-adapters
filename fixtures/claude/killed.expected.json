@@ -7,5 +7,7 @@
   "sessionId": "30de64da-4d76-40ab-8388-6cd693aeef17",
   "denied": [],
   "usage": null,
-  "plainTail": ""
+  "plainTail": "",
+  "toolSeen": true,
+  "tornLine": false
 }

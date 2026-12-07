@@ -11,5 +11,7 @@
   },
   "plainTail": "",
   "sessionId": "pp-spike-0002",
-  "newSession": false
+  "newSession": false,
+  "toolSeen": false,
+  "tornLine": false
 }

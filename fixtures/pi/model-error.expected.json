@@ -11,5 +11,7 @@
   },
   "plainTail": "",
   "sessionId": "01a2454b-fe24-77bc-ba66-d4c1e00cb891",
-  "newSession": false
+  "newSession": false,
+  "toolSeen": false,
+  "tornLine": false
 }

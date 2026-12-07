@@ -11,5 +11,7 @@
     "output": 7,
     "cost": 0.08370599999999999
   },
-  "plainTail": ""
+  "plainTail": "",
+  "toolSeen": false,
+  "tornLine": false
 }

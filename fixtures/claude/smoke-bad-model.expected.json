@@ -11,5 +11,7 @@
     "output": 0,
     "cost": null
   },
-  "plainTail": "[claude-code:unrecognized_model] {\"model\":\"nonexistent-9\",\"query_source\":\"sdk\"}"
+  "plainTail": "[claude-code:unrecognized_model] {\"model\":\"nonexistent-9\",\"query_source\":\"sdk\"}",
+  "toolSeen": false,
+  "tornLine": false
 }

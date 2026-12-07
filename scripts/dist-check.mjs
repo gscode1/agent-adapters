@@ -5,7 +5,8 @@ import { readdirSync, readFileSync } from "node:fs";
 const pkg = process.argv[2] ?? "../dist/index.js";
 const { acp, agents, decide, protect } = await import(pkg);
 const proc = await import(pkg.replace(/index\.js$/, "proc.js").replace(/agent-adapters$/, "agent-adapters/proc"));
-const fns = [decide, protect, acp?.prompt, proc.agentEnv, proc.killTree, proc.isPidAlive, proc.isProvenProcess, proc.claudeSessionExists];
+const fns = [decide, protect, acp?.prompt, proc.agentEnv, proc.killTree, proc.isPidAlive, proc.isProvenProcess, proc.claudeSessionExists,
+  agents.pi.fold, proc.cleanAgyConversation];
 if (fns.some((f) => typeof f !== "function")) throw new Error("missing exports");
 const root = new URL("../fixtures/", import.meta.url);
 const fixtures = readdirSync(root, { recursive: true }).filter((f) => f.endsWith(".jsonl"));

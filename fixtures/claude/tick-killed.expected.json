@@ -1,0 +1,13 @@
+{
+  "completed": false,
+  "error": null,
+  "final": "",
+  "answer": "",
+  "schemaFailed": false,
+  "sessionId": "0f1eb14c-506f-4686-b25b-ce79aff7fc6e",
+  "denied": [],
+  "usage": null,
+  "plainTail": "",
+  "toolSeen": true,
+  "tornLine": false
+}

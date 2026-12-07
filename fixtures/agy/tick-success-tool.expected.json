@@ -1,0 +1,16 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "PWD=/tmp/fixture/plain COMMIT=no\n",
+  "answer": "PWD=/tmp/fixture/plain COMMIT=no\n",
+  "denied": [],
+  "usage": {
+    "input": 32782,
+    "output": 704,
+    "cost": null
+  },
+  "plainTail": "",
+  "sessionId": "00000000-0000-4000-8000-0000000000a1",
+  "toolSeen": true,
+  "tornLine": false
+}

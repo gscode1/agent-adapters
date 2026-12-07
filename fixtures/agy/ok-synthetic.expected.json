@@ -10,5 +10,7 @@
     "cost": null
   },
   "plainTail": "",
-  "sessionId": "c0ffee-1"
+  "sessionId": "c0ffee-1",
+  "toolSeen": false,
+  "tornLine": false
 }

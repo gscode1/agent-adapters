@@ -42,7 +42,7 @@ module with one recorded corpus fixes that.
 | Spawn loop (`run()`, `pp-run`, `runAttempt`) | each consumer, for good (§8 item 7) |
 | Rendering transcripts | each consumer |
 | Schema prompt suffix, fenced-JSON reader, ajv check, re-ask | potok |
-| Retry rules | pi-tick (package may later expose facts) |
+| Retry rules | pi-tick; the package exposes the facts `toolSeen` and `tornLine` (0.3) |
 | Result files, run records, exit codes, error messages | each consumer |
 | Binary lookup, `command` adapter, taskflow, guards | each consumer |
 | Recorded fixtures | package (the main asset) |
@@ -63,10 +63,13 @@ module with one recorded corpus fixes that.
   effort flags from `args` (as codex `-m`). It never strips `--settings`: a caller's deny must fail
   loudly, not vanish.
 
-## 4. Contract (v0.2)
+## 4. Contract (v0.3)
 
 v0.2 only adds: the optional `thinking`, `callerSession` and `live` call options, `Adapter.live`, `acp`,
 `protect` and the new `./proc` helpers. Every 0.1 call gives the same result.
+v0.3 only adds: the optional `noSession` call option, `Adapter.fold()`, the `toolSeen` and `tornLine` facts,
+claude's killed-run `final` and `cleanAgyConversation` in `./proc`. Every 0.2 call gives the same `command()`;
+`parse()` gives the same values plus the new facts, and a claude run without a `result` now has a `final`.
 
 ```ts
 export type AgentName = "pi" | "claude" | "agy" | "opencode" | "codex";
@@ -85,6 +88,9 @@ export interface CallOptions {
                                  // with "ses"; resume is ignored for argv; other agents ignore it
   live?: boolean;                // the agent's live transport (Adapter.live) instead of print mode; the caller keeps
                                  // stdin open; throws for an agent without live
+  noSession?: boolean;           // a run nobody resumes: pi --no-session, claude --no-session-persistence (in the
+                                 // session flag's place); agy, codex, opencode get a first call's argv. sessionId is
+                                 // ignored; throws with resume or callerSession
 }
 
 export interface Command {
@@ -114,6 +120,14 @@ export interface Parsed {
   denied: string[];              // refused tools: reported, not a failure
   usage: Usage | null;
   plainTail: string;             // the last 5 non-JSON lines: login, flag and setup failures
+  toolSeen?: boolean;            // a tool call or result was seen anywhere in the run; set by pi, claude and agy print;
+                                 // undefined (not reported: "maybe") for codex, opencode and ACP
+  tornLine?: boolean;            // a line starting with "{" was not JSON; set for every agent
+}
+
+export interface Fold {          // one per run
+  push(line: string): Record<string, unknown> | null;  // one line without "\n"; the event when it is JSON, else null
+  parsed(): Parsed;              // the result so far; a fresh object each call; changes nothing
 }
 
 export interface Caps {
@@ -137,6 +151,7 @@ export interface Adapter {
   caps: Caps;
   command(o: CallOptions): Command;  // pure
   parse(out: string): Parsed;        // pure; stdout and stderr together, matched per line
+  fold(): Fold;                      // pure; parse(out) = a fold fed every line of out.split("\n"), then parsed()
   live?: StdinLive | AcpLive;        // pi, claude: stdin; agy: acp; codex, opencode: none
 }
 export const agents: Record<AgentName, Adapter>;
@@ -161,8 +176,8 @@ export type OutcomeKind = "ok" | "spawn_error" | "session_lost" | "stopped" | "a
 export function decide(agent: AgentName, o: { resume: boolean }, end: Ending, p: Parsed): OutcomeKind;
 ```
 
-- `parse` must work without `command()`: pi-projects' live opencode builds its own argv, and pi-tick
-  decides in phase 4 whether it uses `command()` at all.
+- `parse` must work without `command()`: pi-projects' live opencode builds its own argv. pi-tick calls
+  `command()` for pi, claude and agy with only its policy as `args` (0.3 spec), and does not call `decide`.
 - From 0.2 `parse` takes both streams of an agent with ACP: a `jsonrpc` line marks ACP.
 - `decide` returns a kind only. Each consumer words its own message (their tests assert different text).
 - `protect()` is exported from 0.2 (a caller's own argv, e.g. pi-projects' live opencode). Live lines are not
@@ -175,7 +190,19 @@ export function decide(agent: AgentName, o: { resume: boolean }, end: Ending, p:
   stop reason = "the run ended with reason <r>", a JSON-RPC error = its message, else "ACP error".
 - `./proc` exports: `agentEnv(base?)`, `treeGroups`, `killTree(pid, graceMs?)`, `keepAwake`; from 0.2
   `isPidAlive(pid)`, `processStart(pid)`, `isSameProcess(pid, start)` (not for kills), `isProvenProcess(pid,
-  start)` (for kill paths), `claudeSessionExists(sessionId, home?, configDir?)` (I/O, so not in `command()`).
+  start)` (for kill paths), `claudeSessionExists(sessionId, home?, configDir?)` (I/O, so not in `command()`);
+  from 0.3 `cleanAgyConversation(id, { bin?, cwd?, env?, timeoutMs? })`: `<bin> conversations clean --yes <id>`
+  (defaults `agy`, `agentEnv()`, 10 s, SIGKILL on timeout). An id not matching `^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$`
+  is refused before any spawn (without an id agy deletes every conversation). Never rejects: null when deleted,
+  else the reason; the caller words its own message.
+- `fold()` (0.3): each table entry has a per-run state (`event`, optional `plain`, `parsed`) behind one shared
+  line reader, which keeps `plainTail` and `tornLine`. The state does not grow with the stream, except agy's ACP
+  lines, which `parseAcp` needs whole. `push` returns the event so a caller can keep its own rules (pi-tick's pi
+  `toolUse` and RPC end rules) on the same lines. `parsed()` is a deep copy: a snapshot does not change later.
+- `toolSeen` (0.3) is latched: pi a `tool_execution_*` event, a message (or one of `messages[]`) with role
+  `tool`/`toolResult`, stopReason `toolUse` or a `toolCall`/`tool_use` part, a non-empty `toolResults`, or a
+  tool-call `assistantMessageEvent`; claude an assistant `tool_use` block or a `result` with permission denials;
+  agy print a `tool` step. It is a fact for the caller's retry rule, never part of the verdict.
 
 ### Outcome precedence
 
@@ -212,32 +239,33 @@ null when the stream reports none.
 Each addition lands in the package phase just before its consumer migrates and must not change what
 earlier callers see. Anything that does not fit a seam is a breaking change and needs its own decision.
 
-- New call options are optional `CallOptions` fields with today's behaviour as default. Planned:
-  `thinking`, `live`, `callerSession` (pi-projects, 0.2); a session-less call (pi-tick, 0.3).
-- New facts are optional `Parsed` fields. Planned: "a tool call was seen", "a line was torn" (pi-tick
-  retry rule, 0.3).
+- New call options are optional `CallOptions` fields with today's behaviour as default. Done:
+  `thinking`, `live`, `callerSession` (pi-projects, 0.2); `noSession` (pi-tick, 0.3).
+- New facts are optional `Parsed` fields. Done: `toolSeen` and `tornLine` (pi-tick retry rule, 0.3). A new
+  fact must not change a verdict earlier callers see (pi-tick's "pi `toolUse` is an error" stays in pi-tick).
 - Live delivery is an optional `live` field on the table entry. Protocol code only there, running state
   in the caller, never mixed into `parse`. Two shapes: the stdin codec (`line`, `read`, `settled`; pi,
   claude) and ACP (pure request builders; the caller owns ids and matching). ACP is one module shared by
   the agents that speak it; an agent's entry adds only its ACP argv and config-option names. Print mode
   stays the default; the caller picks ACP per call. agy gets ACP in 0.2; opencode (`opencode acp`, 2.4.4)
   gets an entry only when a consumer uses it.
-- Incremental parsing is a second entry point next to `parse`: a per-run fold over lines, with `parse`
-  defined as feeding it every line. The corpus asserts both agree.
+- Incremental parsing is a second entry point next to `parse`: `fold()`, a per-run fold over lines, with
+  `parse` defined as feeding it every line (0.3). The corpus asserts both agree at every line.
 - New process helpers are new `./proc` exports.
 
 ## 7. Package shape
 
 - npm `@gscode1/agent-adapters`, repo `gscode1/agent-adapters`, public, MIT.
-- `src/agents.ts` (table), `src/acp.ts` (ACP builders and parser), `src/scan.ts` (line scanner and value
-  readers shared by both), `src/outcome.ts` (`decide`), `src/proc.ts`, `src/index.ts`. Exports: `.` (table,
+- `src/agents.ts` (table), `src/acp.ts` (ACP builders and parser), `src/scan.ts` (the line reader behind
+  `fold`/`parse` and value readers shared by both), `src/outcome.ts` (`decide`), `src/proc.ts`, `src/index.ts`. Exports: `.` (table,
   types, `decide`, `acp`, `protect`) and `./proc`. A fixture path export may be added for consumers' own tests.
 - Build: `tsc` to `dist/*.js` + `.d.ts`, ES2022 ESM, `"type": "module"`, `engines.node >= 20.6`, no
   `node:` API newer than Node 20.
 - Versioning: semver, `0.x` until pi-tick has migrated (breaking = minor bump in `0.x`), `1.0.0` after.
   Consumers pin exactly. No run-time CLI version gate; `fixtures/versions.json` records what was tested.
 - Corpus and tests: every fixture against its expected `Parsed`; every fixture truncated at each line
-  never throws and never reports success without the end event; golden `command()` output per agent
+  never throws and never reports success without the end event, a fold read after every line agrees with
+  `parse` of the text so far, and a line cut inside sets `tornLine`; golden `command()` output per agent
   for first call, resume, model, schema, `args`, `env`; `agentEnv` keep/drop lists; `killTree` against a
   child that ignores TERM and a grandchild in its own group; the `decide` precedence table, including
   "resume, newSession, completed, no error → session_lost".
@@ -277,3 +305,7 @@ earlier callers see. Anything that does not fit a seam is a breaking change and 
     agy; the package passes `args` through untouched so the deny returns without a release (operator,
     2026-12-07).
 14. Budget for 0.2: about 800 source and 850 test lines (operator, 2026-12-07).
+15. Budget for 0.3: about 850 source and 900 test lines (coordinator, delegated by operator, 2026-12-07).
+    The 0.3 spec's open questions were decided by the coordinator the same day: no pi `toolUse` error, no
+    pi RPC end rules and no denied command text in the package (they stay in pi-tick); claude's killed-run
+    `final` is the last assistant text; no codex `--ephemeral`.

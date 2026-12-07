@@ -52,3 +52,32 @@ test("acp: output after a superseded prompt's answer un-completes, and that answ
   const p = agents.agy.parse(steer.slice(0, -2).join("\n"));
   assert.deepEqual([p.completed, p.error, p.usage], [false, null, { input: 11132, output: 166, cost: null }]);
 });
+
+test("pi toolSeen: a tool execution, a tool message (also in messages[]), tool results, a tool-call delta; latched", () => {
+  const seen = (...e: unknown[]) => agents.pi.parse(lines(...e)).toolSeen;
+  assert.equal(seen({ type: "tool_execution_start" }, { type: "agent_end" }), true);
+  assert.equal(seen({ type: "message_end", message: { role: "assistant", content: [{ type: "toolCall" }] } }), true);
+  assert.equal(seen({ type: "agent_end", messages: [{ role: "user" }, { role: "toolResult" }] }), true);
+  assert.equal(seen({ type: "turn_end", toolResults: [{}] }), true);
+  assert.equal(seen({ type: "message_update", assistantMessageEvent: { type: "toolcall_delta" } }), true);
+  assert.equal(seen({ type: "turn_end", toolResults: [], message: { role: "assistant", stopReason: "stop" } }), false);
+});
+
+test("fold: push returns the event, null for plain, blank and torn lines; a snapshot is not changed by later lines", () => {
+  const f = agents.pi.fold();
+  assert.deepEqual([f.push('{"type":"session","id":"S"}'), f.push("plain"), f.push(""), f.push('{"type":"mess')], [{ type: "session", id: "S" }, null, null, null]);
+  const before = f.parsed();
+  assert.deepEqual([before.sessionId, before.plainTail, before.tornLine, before.usage], ["S", "plain", true, null]);
+  f.push(JSON.stringify({ type: "message_end", message: { role: "assistant", content: [{ type: "text", text: "hi" }], usage: { input: 1 } } }));
+  assert.deepEqual([before.final, before.usage, f.parsed().final, f.parsed().usage], ["", null, "hi", { input: 1, output: 0, cost: null }]);
+  const after = f.parsed();
+  f.push(JSON.stringify({ type: "message_end", message: { role: "assistant", usage: { input: 2 } } }));
+  assert.deepEqual([after.usage?.input, f.parsed().usage?.input], [1, 3]);
+});
+
+test("claude: a run without a result answers with its last assistant text; a result replaces it", () => {
+  const said = (text: string) => ({ type: "assistant", message: { content: [{ type: "text", text }, { type: "tool_use" }] } });
+  const killed = agents.claude.parse(lines(said("first"), said("second"), said("  ")));
+  assert.deepEqual([killed.completed, killed.final, killed.answer, killed.toolSeen], [false, "second", "second", true]);
+  assert.equal(agents.claude.parse(lines(said("second"), { type: "result", result: "done" })).final, "done");
+});

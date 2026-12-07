@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0 (2026-12-08)
+
+Additive: every 0.2 call gives the same `command()`; `parse()` gives the same values plus the two new facts,
+except `final` of a claude run without a `result`.
+
+- `Adapter.fold()`: incremental parsing, one per run. `push(line)` returns the line's event (or null for a plain,
+  blank or torn line), `parsed()` the result so far as a fresh copy. `parse()` is defined through it, and the
+  corpus checks both agree at every line. `Fold` is exported.
+- `CallOptions.noSession`: pi `--no-session`, claude `--no-session-persistence`; agy, codex and opencode get a
+  first call's argv. Throws with `resume` or `callerSession`.
+- `Parsed.toolSeen` (pi, claude, agy print; undefined for codex, opencode and ACP) and `Parsed.tornLine` (every
+  agent): the facts behind pi-tick's retry rule.
+- claude: a run killed before its `result` has `final` and `answer` = the last assistant text (was "").
+- `./proc`: `cleanAgyConversation(id, o?)` deletes one agy conversation; an id that is not plainly one is
+  refused before any spawn. Never rejects.
+- `scripts/smoke.mjs`: `no-session` (pi, claude), pi `live-template`, agy `slash`; agy conversations are
+  cleaned at the end.
+- Corpus: 85 fixtures, new: pi-tick's 8 (`agy/tick-*`, `claude/tick-*`), `pi/smoke-no-session`,
+  `claude/smoke-no-session`. CLI versions of the recorded corpus: claude 2.1.333, 2.1.337 and 2.1.339, codex
+  0.174.0, agy 1.5.20 and 1.5.25, opencode 2.4.4, pi 1.8.0; some pi-projects streams have no recorded version.
+
 ## 0.2.0 (2026-12-07)
 
 Additive: every 0.1 call gives the same `command()` and `parse()` result.

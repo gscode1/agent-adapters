@@ -10,5 +10,7 @@
     "cost": null
   },
   "plainTail": "",
-  "sessionId": "06c5bf4c-501d-4a0f-8a46-080d04e1afb8"
+  "sessionId": "06c5bf4c-501d-4a0f-8a46-080d04e1afb8",
+  "toolSeen": false,
+  "tornLine": false
 }

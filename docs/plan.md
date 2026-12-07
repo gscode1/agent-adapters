@@ -134,10 +134,14 @@ its claude denials carry the command, and its outcome uses exit codes.
 
 Package first, `0.3.0`; potok and pi-projects bump with no code change:
 
-- [ ] Incremental parsing entry point (§6 of design); corpus asserts it agrees with `parse`.
-- [ ] Session-less call option; retry facts (`toolSeen`, `tornLine`); agy conversation cleanup with the
+- [x] Incremental parsing entry point (§6 of design); corpus asserts it agrees with `parse`.
+- [x] Session-less call option; retry facts (`toolSeen`, `tornLine`); agy conversation cleanup with the
   id guard (`agy conversations clean --yes <id>`; never without a validated id: it deletes all).
-- [ ] pi-tick's recorded fixtures (`test/fixtures/{claude,agy}/`); pi RPC end rules if they fit `live`.
+- [x] pi-tick's recorded fixtures (`test/fixtures/{claude,agy}/`); pi RPC end rules if they fit `live`.
+  Done 2026-12-07 (#18): `fold()`, `noSession`, `toolSeen`, `tornLine`, claude's killed-run `final`,
+  `cleanAgyConversation`; pi-tick's 8 fixtures as `tick-*` (@`46cda19`). pi-tick calls `command()` for pi,
+  claude and agy. The pi RPC end rules and the pi `toolUse` error stay in pi-tick (they would change 0.2
+  verdicts). Smoke: `no-session` (pi, claude), pi `live-template`, agy `slash`.
 
 Then pi-tick (release 0.6.0):
 

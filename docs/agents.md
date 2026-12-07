@@ -6,7 +6,7 @@ changes a fact, re-record with `scripts/smoke.mjs --record` and update this page
 
 Sources: potok `src/agents.ts`, `docs/design.md` (`df369e7`); pi-projects `src/agents.ts`,
 `docs/design.md`, `docs/midturn-pp-send.md` (`0a24555`;
-agy ACP from `ec6494a`); pi-tick `extensions/tick/bin/agents/*.mjs`.
+agy ACP from `ec6494a`); pi-tick `extensions/tick/bin/agents/*.mjs` and `test/fixtures/` (`46cda19`, 0.3).
 Marked **M** = mechanics (package), **P** = policy (caller), **R** = a difference between the consumers'
 parsers, decided in the phase 1 reconciliation (2026-12-07); the corpus and `test/parse.test.ts` hold each
 decision.
@@ -33,7 +33,7 @@ decision.
 - **M** Two concurrent runs resuming one session are not refused: pi and claude silently fork the
   session tree. Callers must hold one run per session.
 - **M** SIGKILL mid-stream leaves valid session files (the partial reply is lost). A torn last JSON line
-  is skipped by the parser.
+  is skipped by the parser and sets `tornLine` (0.3).
 - **R** `usage` is null when the stream reports no usage (potok returned zeros for pi, agy and opencode);
   `cost` is null unless the stream has a cost field, and a reported 0 stays 0.
 
@@ -69,11 +69,20 @@ decision.
   (`--prompt-template`, or discovery without `--no-prompt-templates`): the user message is the template's
   text. Any other `/name` (unknown, or an interactive built-in like `/model`) reaches the model as typed
   (1.8.0, 2026-12-07). Live lines are not protected, so a caller that loads templates protects its own text.
+  The first prompt sent with `streamingBehavior: "steer"` (the package's `line`) still runs the template, also
+  with `--no-session` (smoke 1.8.0, 2026-12-07, `live-template`: user message = the template text, answer
+  `TEMPLATE-RAN`).
+- **M** `--no-session` (`noSession`, 0.3) replaces `--session-id`, in print and rpc mode: no session file is
+  written (smoke 1.8.0, `pi/smoke-no-session`). The json stream still has a `session` event with an id.
+- **M** `toolSeen` (0.3, from pi-tick): a `tool_execution_*` event, a message with role `tool`/`toolResult`,
+  stopReason `toolUse` or a `toolCall`/`tool_use` part (also inside `messages[]`), a non-empty `toolResults`,
+  or a tool-call `assistantMessageEvent`. pi-tick also fails a run whose last stopReason is `toolUse`; the
+  package does not (it would change the verdict for 0.1 and 0.2 callers).
 - **P** `--no-extensions` (also drops built-in MCP), `--no-approve` (ignores trusted repo
   `.pi/settings.json`, which can run shell), `--no-context-files`, `--tools …`/`--no-tools`.
 - pi-tick runs pi with `--no-session`, prompt in argv or rpc; it closes stdin on `agent_settled`, or 1 s
   after a final `agent_end`, or 250 ms after a response with no `agent_start`, and auto-cancels UI
-  dialog requests.
+  dialog requests. These RPC end rules stay in pi-tick (0.3 decision).
 
 ## claude (2.1.337; smoke 2.1.339)
 
@@ -97,17 +106,22 @@ decision.
 - **M** `--resume` of a missing session: `result` with `error_during_execution: No conversation found with
   session ID: <id>`, exit 1 → `agent_error` (smoke 2.1.339).
 - **M** `--resume <id> --tools ""` keeps the `StructuredOutput` tool of `--json-schema`.
+- **M** `--no-session-persistence` (`noSession`, 0.3) in the session flag's place, before the live flags: no
+  session file is written; the stream still reports a `session_id` (smoke 2.1.339, `claude/smoke-no-session`;
+  `claudeSessionExists` false afterwards). Was a P line before 0.3.
+- **M** `toolSeen` (0.3, from pi-tick): an assistant `tool_use` block, or a `result` with permission denials.
 - **P** `--strict-mcp-config`, `--setting-sources project,local` (or `user`), `--permission-mode
   dontAsk|acceptEdits`, `--allowedTools`, `--disallowedTools Task,Agent,Monitor,CronCreate,CronDelete,
   ScheduleWakeup,RemoteTrigger`, `--tools`, `--settings '{"disableAllHooks":true}'` (project and local
-  settings load hooks that run shell), `--disable-slash-commands`, `--no-session-persistence`,
-  `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`. Path-scoped `Write(./**)` confines writes only when user settings
-  are dropped.
+  settings load hooks that run shell), `--disable-slash-commands`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`.
+  Path-scoped `Write(./**)` confines writes only when user settings are dropped.
 - claude's Bash refuses a plain `sleep`; real kill tests use a Python sleep.
 - **R** Error text: `<subtype>: <result; errors>` when `subtype` is not `success`, else the result
   text, else `is_error` (potok; pi-projects prefixed `success:` to an unknown-model error). `denied` holds
   tool names only and is not appended to `final` (pi-projects did); pi-tick's denials carry the command,
-  a question for 0.3.
+  which stays in pi-tick (0.3 decision: no command text in `Parsed`).
+- **R** A run without a `result` (killed): `final` and `answer` = the last non-blank assistant text block
+  (pi-tick; potok and pi-projects returned ""), 0.3. `completed` stays false, so the verdict does not change.
 
 ## codex (0.174.0)
 
@@ -149,7 +163,14 @@ decision.
   = the streamed `text_delta`s of the last `agent_response` step (pi-projects and pi-tick; potok reads
   `final` only on success). Output tokens: potok's, without adding `thinking_tokens`.
 - **M** Every run saves a conversation. `agy conversations clean --yes <id>` deletes it; **without an id
-  it deletes all conversations**, so validate the id first (pi-tick's guard; 0.3).
+  it deletes all conversations**, so validate the id first: `cleanAgyConversation` (0.3, pi-tick's guard
+  `^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$`). The smoke script cleans its own conversations with it (1.5.25).
+- **M** `toolSeen` (0.3, from pi-tick): a `step_update` with `step_type: "tool"`. Not reported under ACP.
+- **P** `--disable-slash-commands` holds for a `/` prompt on stream-json stdin (smoke 1.5.25, 2026-12-07,
+  `slash`): with it, a workspace skill named by the prompt is not expanded; the model sees `/smoke-echo` as
+  typed (it may still read the listed skill file itself, a `tool` step). Without it, agy expands the skill and
+  the model answers at once. So the flag is what keeps a caller's `/` text literal for agy (`command()`
+  does not protect the stream-json content).
 - **P** `--dangerously-skip-permissions` (`--mode accept-edits` is no restriction: agy still reports
   `always-proceed`), `--disable-slash-commands`, `--settings '{"permissions":{"deny":[…]}}'`
   (print mode only). Deny rules
