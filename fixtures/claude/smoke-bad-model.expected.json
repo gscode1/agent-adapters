@@ -1,0 +1,15 @@
+{
+  "completed": true,
+  "error": "There's an issue with the selected model (nonexistent-9). It may not exist or you may not have access to it. Run --model to pick a different model.",
+  "final": "There's an issue with the selected model (nonexistent-9). It may not exist or you may not have access to it. Run --model to pick a different model.",
+  "answer": "There's an issue with the selected model (nonexistent-9). It may not exist or you may not have access to it. Run --model to pick a different model.",
+  "schemaFailed": false,
+  "sessionId": "1c8e2b51-03c5-47d1-8bd0-e8ae7f6b349c",
+  "denied": [],
+  "usage": {
+    "input": 0,
+    "output": 0,
+    "cost": null
+  },
+  "plainTail": "[claude-code:unrecognized_model] {\"model\":\"nonexistent-9\",\"query_source\":\"sdk\"}"
+}

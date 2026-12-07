@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a25270-8fac-74a2-a94c-e143f13ddf5e"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll run it in the foreground and wait for it to finish."}}
+{"type":"item.started","item":{"id":"item_1","type":"command_execution","command":"/bin/zsh -lc \"python3 -c 'import time; time.sleep(300)'\"","aggregated_output":"","exit_code":null,"status":"in_progress"}}

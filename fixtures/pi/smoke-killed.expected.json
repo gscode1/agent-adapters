@@ -1,0 +1,15 @@
+{
+  "completed": false,
+  "error": null,
+  "final": "",
+  "answer": "",
+  "denied": [],
+  "usage": {
+    "input": 1631,
+    "output": 155,
+    "cost": 0.0004164
+  },
+  "plainTail": "Warning: No project session found with id '59ac6464-284a-4c3c-9742-71f5683da508'; creating a new session with that id.",
+  "sessionId": "59ac6464-284a-4c3c-9742-71f5683da508",
+  "newSession": true
+}

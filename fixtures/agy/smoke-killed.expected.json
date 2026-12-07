@@ -1,0 +1,14 @@
+{
+  "completed": true,
+  "error": "interrupted",
+  "final": "",
+  "answer": "",
+  "denied": [],
+  "usage": {
+    "input": 11163,
+    "output": 320,
+    "cost": null
+  },
+  "plainTail": "error: interrupted",
+  "sessionId": "0b3037ac-a442-45fc-9a0d-0accc7b8a8e3"
+}

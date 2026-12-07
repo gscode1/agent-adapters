@@ -1,0 +1,9 @@
+{
+  "completed": true,
+  "error": "Invalid model reference: nonexistent-9",
+  "final": "",
+  "answer": "",
+  "denied": [],
+  "usage": null,
+  "plainTail": ""
+}

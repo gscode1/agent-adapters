@@ -1,0 +1,9 @@
+{
+  "completed": true,
+  "error": "invalid model selection (--model \"nonexistent-9\" --effort \"\"): model nonexistent-9 is not recognized as a known model or custom model in settings\nAvailable models:\n  Gemini 4 Hydrogen (High)\n  Gemini 4 Hydrogen (XHigh)\n  Gemini 4 Hydrogen (Medium)\n  Gemini 4 Hydrogen (Low)",
+  "final": "",
+  "answer": "",
+  "denied": [],
+  "usage": null,
+  "plainTail": "Available models: | Gemini 4 Hydrogen (High) | Gemini 4 Hydrogen (XHigh) | Gemini 4 Hydrogen (Medium) | Gemini 4 Hydrogen (Low)"
+}
