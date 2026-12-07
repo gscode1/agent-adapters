@@ -7,7 +7,7 @@ that stream into one `Parsed` result (final answer, error, session id, usage and
 meaning), decides the outcome of a run, and provides the child environment and a process-tree kill.
 Permissions, the spawn loop and result files stay with the caller.
 
-Status: 0.1 built, not published yet. See [docs/design.md](docs/design.md) and [docs/plan.md](docs/plan.md).
+Status: 0.1.0 published; consumers not migrated yet. See [docs/design.md](docs/design.md) and [docs/plan.md](docs/plan.md).
 
 Used by [potok](https://github.com/gscode1/potok), [pi-projects](https://github.com/gscode1/pi-projects)
 and [pi-tick](https://github.com/gscode1/pi-tick).
