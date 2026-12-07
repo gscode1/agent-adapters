@@ -59,3 +59,20 @@ test("only claude takes the schema, and only codex reports a session total", () 
   assert.deepEqual(Object.entries(agents).filter(([, x]) => x.caps.usageScope === "session").map(([a]) => a), ["codex"]);
   assert.deepEqual(Object.entries(agents).filter(([, x]) => x.caps.cleanExit).map(([a]) => a), ["opencode"]);
 });
+
+test("thinking: after the model, per agent; opencode drops it without a model", () => {
+  const t: CallOptions = { ...first, model: "M", thinking: "high" };
+  assert.deepEqual(argv("pi", t), ["-p", "--mode", "json", "--model", "M", "--thinking", "high", "--session-id", "S"]);
+  assert.deepEqual(argv("claude", t), ["-p", "--output-format", "stream-json", "--verbose", "--model", "M", "--effort", "high", "--session-id", "S"]);
+  assert.deepEqual(argv("codex", t), ["exec", "--json", "-m", "M", "-c", 'model_reasoning_effort="high"', "-"]);
+  assert.deepEqual(argv("agy", t), ["--input-format", "stream-json", "--output-format", "stream-json", "--model", "M", "--effort", "high", "-p="]);
+  assert.deepEqual(argv("opencode", t), ["run", "--standalone", "--format", "json", "-m", "M#high"]);
+  assert.deepEqual(argv("opencode", { ...t, model: undefined }), ["run", "--standalone", "--format", "json"]);
+});
+
+test("opencode callerSession: --session on every call, never --fork", () => {
+  const o: CallOptions = { ...first, sessionId: "ses_1", callerSession: true };
+  assert.deepEqual(argv("opencode", o), ["run", "--standalone", "--format", "json", "--session", "ses_1"]);
+  assert.deepEqual(argv("opencode", { ...o, resume: true }), ["run", "--standalone", "--format", "json", "--session", "ses_1"]);
+  assert.deepEqual(argv("pi", o), argv("pi", { ...first, sessionId: "ses_1" }));
+});

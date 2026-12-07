@@ -4,6 +4,7 @@
 import { num, obj, scan, str, tail, TRUNCATED, type Json } from "./scan.ts";
 
 export type AgentName = "pi" | "claude" | "agy" | "opencode" | "codex";
+export type Thinking = "low" | "medium" | "high";
 
 export interface CallOptions {
   sessionId: string; // "" with resume false: the agent assigns the id (agy, codex, opencode)
@@ -13,6 +14,8 @@ export interface CallOptions {
   args?: string[]; // the caller's policy flags
   env?: Record<string, string>; // the caller's policy env
   prompt: string;
+  thinking?: Thinking; // opencode needs `model` (a model variant); without one it is dropped
+  callerSession?: boolean; // opencode only: `--session <sessionId>` on every call, never `--fork`; the id starts with "ses"
 }
 
 export interface Command {
@@ -73,7 +76,8 @@ const cmd = (bin: string, args: string[], o: CallOptions, stdin: string, env: Re
 const pi: Adapter = {
   caps: { usageScope: "run", schemaFlag: false, cleanExit: false },
   // --session-id creates a missing session, per cwd. pi reads a piped stdin as the prompt.
-  command: (o) => cmd("pi", ["-p", "--mode", "json", ...(o.args ?? []), ...(o.model ? ["--model", o.model] : []), "--session-id", o.sessionId], o, protect(o.prompt)),
+  command: (o) => cmd("pi", ["-p", "--mode", "json", ...(o.args ?? []), ...(o.model ? ["--model", o.model] : []),
+    ...(o.thinking ? ["--thinking", o.thinking] : []), "--session-id", o.sessionId], o, protect(o.prompt)),
   // The last assistant message is the answer; pi exits 0 on a model error.
   parse: (out) => {
     const { events, plain } = scan(out);
@@ -110,6 +114,7 @@ const claude: Adapter = {
   command: (o) => cmd("claude", [
     "-p", "--output-format", "stream-json", "--verbose", ...(o.args ?? []),
     ...(o.model ? ["--model", o.model] : []),
+    ...(o.thinking ? ["--effort", o.thinking] : []),
     ...(o.schema ? ["--json-schema", o.schema] : []),
     o.resume ? "--resume" : "--session-id", o.sessionId,
   ], o, protect(o.prompt)),
@@ -157,6 +162,7 @@ const codex: Adapter = {
     "exec", ...(o.resume ? ["resume"] : []), "--json",
     // -m may not repeat and beats -c model=, so the caller's goes when model is set.
     ...(o.model ? [...without(o.args ?? [], ["-m", "--model"]), "-m", o.model] : (o.args ?? [])),
+    ...(o.thinking ? ["-c", `model_reasoning_effort=${JSON.stringify(o.thinking)}`] : []),
     ...(o.resume ? [o.sessionId] : []), "-",
   ], o, o.prompt),
   // The last agent_message is the answer. A top-level `error` can be a retry the turn survives, so turn.completed
@@ -187,6 +193,7 @@ const agy: Adapter = {
   command: (o) => cmd("agy", [
     "--input-format", "stream-json", "--output-format", "stream-json", ...(o.args ?? []),
     ...(o.model ? ["--model", o.model] : []),
+    ...(o.thinking ? ["--effort", o.thinking] : []),
     ...(o.resume ? ["--conversation", o.sessionId] : []), "-p=",
   ], o, `${JSON.stringify({ event: "user", message: { role: "user", content: o.prompt } })}\n`),
   // `result` ends the run. Its usage is cumulative over the conversation, so this run's comes from its finished
@@ -222,11 +229,12 @@ const opencode: Adapter = {
   // A killed run can contain a `stop` step; a background job can follow it, and opencode waits for it to exit.
   caps: { usageScope: "run", schemaFlag: false, cleanExit: true },
   // --standalone: a private server under this process, so killTree reaches its tools. opencode assigns the id;
-  // a resume forks it, as a plain --session creates a missing one. The file watcher walks / and $HOME first (40 s).
+  // a resume forks it, as a plain --session creates a missing one (callerSession wants exactly that). The file
+  // watcher walks / and $HOME first (40 s). Thinking picks the model's variant, so it needs a model.
   command: (o) => cmd("opencode", [
     "run", "--standalone", "--format", "json", ...(o.args ?? []),
-    ...(o.model ? ["-m", o.model] : []),
-    ...(o.resume ? ["--session", o.sessionId, "--fork"] : []),
+    ...(o.model ? ["-m", o.thinking ? `${o.model}#${o.thinking}` : o.model] : []),
+    ...(o.callerSession ? ["--session", o.sessionId] : o.resume ? ["--session", o.sessionId, "--fork"] : []),
   ], o, protect(o.prompt), { OPENCODE_DISABLE_FILEWATCHER: "1" }),
   // No end event: the run is over when the last step event is a step_finish for another reason than tool calls,
   // or an error.
