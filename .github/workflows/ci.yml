@@ -43,7 +43,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
-  # The published dist/ must run on Node 20.6 without type stripping.
+  # The published dist/ must run on Node 20.6 without type stripping, also installed from the tarball.
   node20:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -61,6 +61,7 @@ jobs:
         with:
           node-version: 20
       - run: node scripts/dist-check.mjs
+      - run: sh scripts/pack-check.sh
   # One check name that is always present: passes when the tests pass or were skipped.
   check:
     needs: [changes, test, node20]

@@ -1,0 +1,15 @@
+{
+  "completed": true,
+  "error": "There's an issue with the selected model (claude-nonexistent-9). It may not exist or you may not have access to it. Run --model to pick a different model.",
+  "final": "There's an issue with the selected model (claude-nonexistent-9). It may not exist or you may not have access to it. Run --model to pick a different model.",
+  "answer": "There's an issue with the selected model (claude-nonexistent-9). It may not exist or you may not have access to it. Run --model to pick a different model.",
+  "schemaFailed": false,
+  "sessionId": "da27213f-35ed-42dd-87e4-6403f934f0dc",
+  "denied": [],
+  "usage": {
+    "input": 0,
+    "output": 0,
+    "cost": null
+  },
+  "plainTail": ""
+}

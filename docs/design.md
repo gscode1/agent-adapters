@@ -144,7 +144,8 @@ Caller-only causes wrap this call: pi-projects' stop marker, setup and lost wrap
 
 ## 5. Usage semantics
 
-`usage` is this run's tokens: input with cache, output with reasoning, cost in USD or null.
+`usage` is this run's tokens: input with cache, output with reasoning, cost in USD or null. `usage` is
+null when the stream reports none.
 
 - codex reports only the session total (`caps.usageScope: "session"`); the caller subtracts or shows it
   as a total.

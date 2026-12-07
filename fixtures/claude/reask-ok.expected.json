@@ -1,0 +1,19 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "{\"word\":\"strawberry\",\"n\":10}",
+  "answer": "{\"word\":\"strawberry\",\"n\":10}",
+  "structured": {
+    "word": "strawberry",
+    "n": 10
+  },
+  "schemaFailed": false,
+  "sessionId": "a331a54f-0285-4914-8d89-86dd69fc0500",
+  "denied": [],
+  "usage": {
+    "input": 8726,
+    "output": 75,
+    "cost": 0.0017825000000000002
+  },
+  "plainTail": ""
+}

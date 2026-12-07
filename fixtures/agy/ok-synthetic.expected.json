@@ -1,0 +1,14 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "MANGO-3",
+  "answer": "MANGO-3",
+  "denied": [],
+  "usage": {
+    "input": 150,
+    "output": 10,
+    "cost": null
+  },
+  "plainTail": "",
+  "sessionId": "c0ffee-1"
+}

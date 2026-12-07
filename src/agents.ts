@@ -1,0 +1,289 @@
+// The adapter table: one plain entry per agent (docs/design.md §4). Mechanics only: the caller's policy comes in
+// as CallOptions.args and env. Per-CLI facts behind each entry: docs/agents.md.
+// from potok src/agents.ts@df369e7
+
+export type AgentName = "pi" | "claude" | "agy" | "opencode" | "codex";
+
+export interface CallOptions {
+  sessionId: string; // "" with resume false: the agent assigns the id (agy, codex, opencode)
+  resume: boolean; // the caller's intent; the package never guesses and does no I/O
+  model?: string;
+  schema?: string; // JSON Schema text; used only where the CLI checks it (claude --json-schema)
+  args?: string[]; // the caller's policy flags
+  env?: Record<string, string>; // the caller's policy env
+  prompt: string;
+}
+
+export interface Command {
+  bin: string; // default binary name; the caller may replace it with a resolved path
+  args: string[];
+  env: Record<string, string>; // mechanics env + CallOptions.env; apply on top of agentEnv()
+  stdin: string | null; // text to write, then close; null: open no pipe
+}
+
+export interface Usage {
+  input: number; // every prompt token of this run, cache reads and writes included
+  output: number; // every generated token of this run, reasoning included
+  cost: number | null; // USD for this run; null = not reported; 0 is a real value
+}
+
+export interface Parsed {
+  completed: boolean; // the agent's own end event was seen
+  error: string | null; // the agent's own verdict; completed && !error is success
+  final: string; // all final texts joined (claude can emit several results)
+  answer: string; // the last final message alone
+  structured?: unknown; // set by agents that check the schema themselves
+  schemaFailed?: boolean;
+  sessionId?: string; // as the stream reports it; also for a killed run when the first event has it
+  newSession?: boolean; // the agent found no session and started an empty one
+  denied: string[]; // refused tools: reported, not a failure
+  usage: Usage | null;
+  plainTail: string; // the last 5 non-JSON lines: login, flag and setup failures
+}
+
+export interface Caps {
+  usageScope: "run" | "session"; // "session": the CLI reports only a session total (codex)
+  schemaFlag: boolean; // the CLI checks a schema itself; else the caller adds its own prompt suffix
+  cleanExit: boolean; // the final event counts only when the agent exits 0 (opencode)
+}
+
+export interface Adapter {
+  caps: Caps;
+  command(o: CallOptions): Command; // pure
+  parse(out: string): Parsed; // pure; stdout and stderr together, matched per line
+}
+
+type Json = Record<string, unknown>;
+
+// from potok src/agents.ts@df369e7: a leading `-`, `@` or `/` makes the CLI read the prompt as a flag, a file or
+// a command, also on stdin; a space doesn't.
+function protect(prompt: string): string {
+  return /^[-@/]/.test(prompt) ? ` ${prompt}` : prompt;
+}
+
+const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+const obj = (v: unknown): Json => (v && typeof v === "object" ? (v as Json) : {});
+const str = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
+const TRUNCATED = "response truncated: output token limit reached";
+
+// Every line on its own: JSON events, and the plain text agents print for login, flag and setup failures.
+// A JSON line torn by a kill is skipped.
+function scan(out: string): { events: Json[]; plain: string[] } {
+  const events: Json[] = [];
+  const plain: string[] = [];
+  for (const line of out.split("\n")) {
+    if (!line.startsWith("{")) {
+      if (line.trim()) plain.push(line);
+      continue;
+    }
+    try {
+      events.push(obj(JSON.parse(line)));
+    } catch {
+      // torn
+    }
+  }
+  return { events, plain };
+}
+
+// from potok src/agent.ts@df369e7 (plainTail)
+const tail = (plain: string[]): string => plain.slice(-5).map((l) => l.trim()).join(" | ").slice(-600);
+
+// from pi-projects src/agents.ts@0a24555: -m may not repeat and beats -c model=, so the caller's goes when model is set.
+const withoutModel = (a: string[]): string[] => a.filter((x, i) => !/^(-m|--model)(=|$)/.test(x) && !/^(-m|--model)$/.test(a[i - 1] ?? ""));
+
+const cmd = (bin: string, args: string[], o: CallOptions, stdin: string, env: Record<string, string> = {}): Command => ({
+  bin, args, env: { ...env, ...o.env }, stdin,
+});
+
+const pi: Adapter = {
+  caps: { usageScope: "run", schemaFlag: false, cleanExit: false },
+  // --session-id creates a missing session, per cwd. pi reads a piped stdin as the prompt.
+  command: (o) => cmd("pi", ["-p", "--mode", "json", ...(o.args ?? []), ...(o.model ? ["--model", o.model] : []), "--session-id", o.sessionId], o, protect(o.prompt)),
+  // The last assistant message is the answer; pi exits 0 on a model error.
+  parse: (out) => {
+    const { events, plain } = scan(out);
+    const p: Parsed = { completed: false, error: null, final: "", answer: "", denied: [], usage: null, plainTail: tail(plain) };
+    for (const e of events) {
+      if (e.type === "session") p.sessionId ??= str(e.id);
+      if (e.type === "agent_end") p.completed = true;
+      // from pi-projects src/agents.ts@0a24555: a refused rpc prompt (no model, no login) never reaches agent_end.
+      if (e.type === "response" && e.command === "prompt" && e.success === false) [p.completed, p.error] = [true, String(e.error ?? "prompt refused")];
+      const m = obj(e.message);
+      if (e.type !== "message_end" || m.role !== "assistant") continue;
+      const u = obj(m.usage);
+      const cost = obj(u.cost).total;
+      p.usage ??= { input: 0, output: 0, cost: null };
+      p.usage.input += num(u.input) + num(u.cacheRead) + num(u.cacheWrite);
+      p.usage.output += num(u.output);
+      if (typeof cost === "number") p.usage.cost = (p.usage.cost ?? 0) + cost;
+      const text = (Array.isArray(m.content) ? m.content : []).map(obj).filter((c) => c.type === "text").map((c) => String(c.text)).join("");
+      if (text) p.final = text;
+      // As pi's own print mode: aborted is a failure and length means the answer was cut off.
+      const stop = m.stopReason;
+      p.error = stop === "error" || stop === "aborted" ? String(m.errorMessage ?? `request ${stop}`) : stop === "length" ? TRUNCATED : null;
+    }
+    p.answer = p.final;
+    // Only a stderr warning, coloured when forced; printed on a first run too, so decide() reads it only on resume.
+    p.newSession = plain.some((l) => /^[^{]*Warning: No project session found with id /.test(l));
+    return p;
+  },
+};
+
+const claude: Adapter = {
+  caps: { usageScope: "run", schemaFlag: true, cleanExit: false },
+  // --verbose: stream-json needs it. --session-id fails on an existing session, --resume on a missing one.
+  command: (o) => cmd("claude", [
+    "-p", "--output-format", "stream-json", "--verbose", ...(o.args ?? []),
+    ...(o.model ? ["--model", o.model] : []),
+    ...(o.schema ? ["--json-schema", o.schema] : []),
+    o.resume ? "--resume" : "--session-id", o.sessionId,
+  ], o, protect(o.prompt)),
+  // A background task adds a later `result` line; the last one can be a short follow-up, so all result texts are
+  // kept. `is_error` decides, not `subtype`: an unknown model ends with subtype "success" and is_error true.
+  parse: (out) => {
+    const { events, plain } = scan(out);
+    const results = events.filter((e) => e.type === "result");
+    const usage: Usage = { input: 0, output: 0, cost: null };
+    const errors: string[] = [];
+    const denied = new Set<string>();
+    for (const r of results) {
+      const u = obj(r.usage);
+      usage.input += num(u.input_tokens) + num(u.cache_creation_input_tokens) + num(u.cache_read_input_tokens);
+      usage.output += num(u.output_tokens);
+      // total_cost_usd is cumulative over the session; this run's is per model.
+      for (const m of Object.values(obj(r.model_usage_since_last_result))) {
+        const c = obj(m).costUSD;
+        if (typeof c === "number") usage.cost = (usage.cost ?? 0) + c;
+      }
+      const sub = typeof r.subtype === "string" && r.subtype !== "success" ? r.subtype : "";
+      if (r.is_error || sub) {
+        const why = [r.result, ...(Array.isArray(r.errors) ? r.errors : [])].filter(Boolean).join("; ");
+        errors.push(sub ? `${sub}: ${why}`.trim() : why || "is_error");
+      }
+      for (const d of Array.isArray(r.permission_denials) ? r.permission_denials : []) denied.add(String(obj(d).tool_name));
+    }
+    const texts = results.map((r) => String(r.result ?? "")).filter(Boolean);
+    return {
+      completed: results.length > 0, error: errors.length ? errors.join("; ") : null,
+      final: texts.join("\n\n"), answer: texts.at(-1) ?? "",
+      // A follow-up result has no structured_output.
+      structured: results.findLast((r) => r.structured_output != null)?.structured_output,
+      schemaFailed: results.some((r) => /structured_output/.test(String(r.subtype))), // error_max_structured_output_retries
+      sessionId: str(events.find((e) => str(e.session_id))?.session_id),
+      denied: [...denied], usage: results.length ? usage : null, plainTail: tail(plain),
+    };
+  },
+};
+
+const codex: Adapter = {
+  caps: { usageScope: "session", schemaFlag: false, cleanExit: false },
+  // codex assigns the thread id, so sessionId is only used to resume. `-`: the prompt is on stdin.
+  command: (o) => cmd("codex", [
+    "exec", ...(o.resume ? ["resume"] : []), "--json",
+    ...(o.model ? [...withoutModel(o.args ?? []), "-m", o.model] : (o.args ?? [])),
+    ...(o.resume ? [o.sessionId] : []), "-",
+  ], o, o.prompt),
+  // The last agent_message is the answer. A top-level `error` can be a retry the turn survives, so turn.completed
+  // clears it; `error` items are config warnings. Usage is cumulative over the session.
+  parse: (out) => {
+    const { events, plain } = scan(out);
+    const p: Parsed = { completed: false, error: null, final: "", answer: "", denied: [], usage: null, plainTail: tail(plain) };
+    for (const e of events) {
+      const item = obj(e.item);
+      if (e.type === "thread.started") p.sessionId = str(e.thread_id);
+      else if (e.type === "item.completed" && item.type === "agent_message") p.final = String(item.text ?? "");
+      else if (e.type === "error") p.error = String(e.message ?? "codex error");
+      else if (e.type === "turn.failed") [p.error, p.completed] = [String(obj(e.error).message ?? p.error ?? "turn failed"), true];
+      else if (e.type === "turn.completed") {
+        const u = obj(e.usage);
+        // input_tokens includes the cached ones, output_tokens the reasoning ones; no cost.
+        [p.error, p.completed, p.usage] = [null, true, { input: num(u.input_tokens), output: num(u.output_tokens), cost: null }];
+      }
+    }
+    p.answer = p.final;
+    return p;
+  },
+};
+
+const agy: Adapter = {
+  caps: { usageScope: "run", schemaFlag: false, cleanExit: false },
+  // agy assigns the conversation id. It ignores a plain piped stdin; a bare -p takes the next argument, hence `-p=`.
+  command: (o) => cmd("agy", [
+    "--input-format", "stream-json", "--output-format", "stream-json", ...(o.args ?? []),
+    ...(o.model ? ["--model", o.model] : []),
+    ...(o.resume ? ["--conversation", o.sessionId] : []), "-p=",
+  ], o, `${JSON.stringify({ event: "user", message: { role: "user", content: o.prompt } })}\n`),
+  // `result` ends the run. Its usage is cumulative over the conversation, so this run's comes from its finished
+  // agent_response steps; output_tokens already includes the thinking tokens. No cost.
+  parse: (out) => {
+    const { events, plain } = scan(out);
+    const p: Parsed = { completed: false, error: null, final: "", answer: "", denied: [], usage: null, plainTail: tail(plain) };
+    let step: unknown;
+    for (const e of events) {
+      const s = obj(e.step_update);
+      const r = obj(e.result);
+      // init comes first, so a killed run still has its id; an early error's result has "".
+      p.sessionId = str(e.conversation_id) ?? str(r.conversation_id) ?? p.sessionId;
+      if (s.step_type === "agent_response") {
+        // The text streams as deltas per step; it is the answer of a run killed before its result.
+        if (typeof s.text_delta === "string") [p.final, step] = [step === s.step_index ? p.final + s.text_delta : s.text_delta, s.step_index];
+        if (s.state !== "DONE") continue;
+        const u = obj(s.usage);
+        p.usage ??= { input: 0, output: 0, cost: null };
+        p.usage.input += num(u.input_tokens) + num(u.cache_read_tokens);
+        p.usage.output += num(u.output_tokens);
+      } else if (e.event === "result") {
+        [p.final, p.completed] = [String(r.response ?? ""), true];
+        p.error = r.status === "SUCCESS" ? null : String(r.error || r.status || "agy error");
+      }
+    }
+    p.answer = p.final;
+    return p;
+  },
+};
+
+const opencode: Adapter = {
+  // A killed run can contain a `stop` step; a background job can follow it, and opencode waits for it to exit.
+  caps: { usageScope: "run", schemaFlag: false, cleanExit: true },
+  // --standalone: a private server under this process, so killTree reaches its tools. opencode assigns the id;
+  // a resume forks it, as a plain --session creates a missing one. The file watcher walks / and $HOME first (40 s).
+  command: (o) => cmd("opencode", [
+    "run", "--standalone", "--format", "json", ...(o.args ?? []),
+    ...(o.model ? ["-m", o.model] : []),
+    ...(o.resume ? ["--session", o.sessionId, "--fork"] : []),
+  ], o, protect(o.prompt), { OPENCODE_DISABLE_FILEWATCHER: "1" }),
+  // No end event: the run is over when the last step event is a step_finish for another reason than tool calls,
+  // or an error.
+  parse: (out) => {
+    const { events, plain } = scan(out);
+    const p: Parsed = { completed: false, error: null, final: "", answer: "", denied: [], usage: null, plainTail: tail(plain) };
+    let message: unknown;
+    let last: Json | undefined;
+    for (const e of events) {
+      const part = obj(e.part);
+      p.sessionId ??= str(e.sessionID);
+      if (["step_start", "tool_use", "step_finish", "background_wait", "error"].includes(String(e.type))) last = e;
+      if (e.type === "text" && part.text) {
+        // a message's text parts together; the last message with text is the answer
+        p.final = part.messageID === message ? p.final + String(part.text) : String(part.text);
+        message = part.messageID;
+      } else if (e.type === "step_finish") {
+        const t = obj(part.tokens);
+        const cache = obj(t.cache);
+        p.usage ??= { input: 0, output: 0, cost: null };
+        p.usage.input += num(t.input) + num(cache.read) + num(cache.write);
+        p.usage.output += num(t.output) + num(t.reasoning);
+        if (typeof part.cost === "number") p.usage.cost = (p.usage.cost ?? 0) + part.cost;
+      }
+    }
+    const reason = last?.type === "step_finish" ? obj(last.part).reason : undefined;
+    if (last?.type === "error") p.error = String(obj(last.error).message ?? "opencode error");
+    else if (reason === "length") p.error = TRUNCATED;
+    else if (reason !== undefined && reason !== "stop" && reason !== "tool-calls") p.error = `the run ended with reason ${String(reason)}`;
+    p.completed = p.error !== null || reason === "stop";
+    p.answer = p.final;
+    return p;
+  },
+};
+
+export const agents: Record<AgentName, Adapter> = { pi, claude, codex, agy, opencode };

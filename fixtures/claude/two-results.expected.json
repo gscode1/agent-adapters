@@ -1,0 +1,15 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "started\n\nThe `sleep 287` background command finished with exit code 0.",
+  "answer": "The `sleep 287` background command finished with exit code 0.",
+  "schemaFailed": false,
+  "sessionId": "dde068ad-b77f-40d2-bb3a-6845617f22de",
+  "denied": [],
+  "usage": {
+    "input": 74062,
+    "output": 133,
+    "cost": 0.1097612
+  },
+  "plainTail": ""
+}

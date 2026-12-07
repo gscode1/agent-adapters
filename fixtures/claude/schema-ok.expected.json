@@ -1,0 +1,19 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "{\"word\":\"banana\",\"n\":6}",
+  "answer": "{\"word\":\"banana\",\"n\":6}",
+  "structured": {
+    "word": "banana",
+    "n": 6
+  },
+  "schemaFailed": false,
+  "sessionId": "a331a54f-0285-4914-8d89-86dd69fc0500",
+  "denied": [],
+  "usage": {
+    "input": 15829,
+    "output": 73,
+    "cost": 0.0032021000000000007
+  },
+  "plainTail": ""
+}

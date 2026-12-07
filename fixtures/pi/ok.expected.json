@@ -1,0 +1,15 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "PELICAN-7",
+  "answer": "PELICAN-7",
+  "denied": [],
+  "usage": {
+    "input": 2745,
+    "output": 9,
+    "cost": 0.00099
+  },
+  "plainTail": "",
+  "sessionId": "pp-spike-0002",
+  "newSession": false
+}

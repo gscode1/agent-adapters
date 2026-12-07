@@ -1,0 +1,14 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "{\"answer\": \"four-4\"}\n",
+  "answer": "{\"answer\": \"four-4\"}\n",
+  "denied": [],
+  "usage": {
+    "input": 11690,
+    "output": 80,
+    "cost": null
+  },
+  "plainTail": "",
+  "sessionId": "34cd96d7-d03e-487c-9eee-f28b043614df"
+}

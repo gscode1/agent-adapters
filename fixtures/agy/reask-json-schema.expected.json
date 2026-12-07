@@ -1,0 +1,14 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "{\"answer\": \"FOUR\"}\n{\"answer\":\"{\\\"answer\\\": \\\"FOUR\\\"}\"}\n",
+  "answer": "{\"answer\": \"FOUR\"}\n{\"answer\":\"{\\\"answer\\\": \\\"FOUR\\\"}\"}\n",
+  "denied": [],
+  "usage": {
+    "input": 23304,
+    "output": 77,
+    "cost": null
+  },
+  "plainTail": "",
+  "sessionId": "49b0bfe5-7cdc-4702-a6b8-efc89b685a34"
+}
