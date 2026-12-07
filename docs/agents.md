@@ -62,7 +62,13 @@ decision.
   for the prompt and each delivery (a plain prompt while busy is refused; a refused prompt is a
   `response` with `success:false`: completed + error). Read = user `message_end`; settled =
   `agent_settled` or a refusal. stdin EOF aborts the running turn at once (exit 0, session still
-  resumable).
+  resumable). rpc prints no `session` event, so `Parsed.sessionId` is unset (the caller chose the id). Smoke
+  1.8.0 (`pi/live-steer`): a steer sent at `tool_execution_start` is echoed after the tool result and
+  answered in the same run.
+- **M** A leading `/` in an rpc prompt runs a prompt template when one by that name is loaded
+  (`--prompt-template`, or discovery without `--no-prompt-templates`): the user message is the template's
+  text. Any other `/name` (unknown, or an interactive built-in like `/model`) reaches the model as typed
+  (1.8.0, 2026-12-07). Live lines are not protected, so a caller that loads templates protects its own text.
 - **P** `--no-extensions` (also drops built-in MCP), `--no-approve` (ignores trusted repo
   `.pi/settings.json`, which can run shell), `--no-context-files`, `--tools …`/`--no-tools`.
 - pi-tick runs pi with `--no-session`, prompt in argv or rpc; it closes stdin on `agent_settled`, or 1 s
@@ -85,7 +91,9 @@ decision.
 - **M** stream-json input (live, 0.2): `--input-format stream-json --replay-user-messages`; stdin
   `{"type":"user","message":{"role":"user","content":text}}`. Read = replayed `user` with string
   content; settled = `result`. A line after `result` starts another model turn. EOF finishes the turn,
-  waits for background tasks, exits 0. Prompts over 120 kB are accepted on stdin.
+  waits for background tasks, exits 0. Prompts over 120 kB are accepted on stdin. Smoke 2.1.339
+  (`claude/live-steer`): a line sent at the first `tool_use` is replayed after the tool result and answered
+  in the same turn, one `result`.
 - **M** `--resume` of a missing session: `result` with `error_during_execution: No conversation found with
   session ID: <id>`, exit 1 → `agent_error` (smoke 2.1.339).
 - **M** `--resume <id> --tools ""` keeps the `StructuredOutput` tool of `--json-schema`.
@@ -154,15 +162,22 @@ decision.
   `initialize`; `session/new {cwd, mcpServers: []}` or `session/load {sessionId}` (also opens a `-p`
   conversation and replays it before its answer); `session/set_config_option` `model`, then
   `thought_level` (unknown value: error -32602); `session/prompt`. `--model`, `--effort` and `--settings`
-  make it exit 1 with its usage.
+  make it exit 1 with its usage (`--settings` rechecked by the deny probe, 1.5.25, 2026-12-07).
+- **M** ACP parse: the last prompt answer (`stopReason`) or JSON-RPC error answer ends the run; later output
+  undoes it (a superseded prompt). Error text: `end_turn` none, `max_tokens` "response truncated…", another
+  reason "the run ended with reason <r>", an error answer its message, else "ACP error". `session/load` of a
+  missing session answers the error `Session not found: <id>` and agy exits 0 → `agent_error` (smoke
+  1.5.25, `agy/smoke-acp-missing-session`).
 - **M** A later `session/prompt` supersedes the running one: that one answers `end_turn` at once and agy
   reads the new text after the running tool (observed, not documented). Usage: sum of all prompt
-  answers; `outputTokens` includes `thoughtTokens` (pi-projects adds them again). No cost.
+  answers; `outputTokens` includes `thoughtTokens` (smoke 1.5.25: 11179 + 405 = 11584 total, 350 thought).
+  No cost.
 - **P** ACP: `--dangerously-skip-permissions`; without it agy sends `session/request_permission` to the
   client. No deny works under ACP (agy #1966, open; reported 1.5.18 to 1.5.24, `--settings` refused on
   1.5.25): every MCP server enabled in agy is reachable; `mcpServers: []` is only the client's list.
-  pi-projects accepts this until agy fixes it. Retest on each agy upgrade with the smoke deny probe;
-  when it holds, callers pass their deny again.
+  pi-projects accepts this until agy fixes it. Retest on each agy upgrade with the smoke deny probe
+  (`smoke.mjs agy --only acp-deny`); when it holds, callers pass their deny again. 2026-12-07, 1.5.25: still
+  refused, so the MCP half (does a deny block an MCP call) could not run.
 
 ## opencode (2.4.4)
 

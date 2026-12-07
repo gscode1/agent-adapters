@@ -63,10 +63,14 @@ module with one recorded corpus fixes that.
   effort flags from `args` (as codex `-m`). It never strips `--settings`: a caller's deny must fail
   loudly, not vanish.
 
-## 4. Contract (v0.1)
+## 4. Contract (v0.2)
+
+v0.2 only adds: the optional `thinking`, `callerSession` and `live` call options, `Adapter.live`, `acp`,
+`protect` and the new `./proc` helpers. Every 0.1 call gives the same result.
 
 ```ts
 export type AgentName = "pi" | "claude" | "agy" | "opencode" | "codex";
+export type Thinking = "low" | "medium" | "high";
 
 export interface CallOptions {
   sessionId: string;             // "" with resume false: the agent assigns the id (agy, codex, opencode)
@@ -76,13 +80,20 @@ export interface CallOptions {
   args?: string[];               // the caller's policy flags
   env?: Record<string, string>;  // the caller's policy env
   prompt: string;
+  thinking?: Thinking;           // opencode needs `model` (a model variant); without one it is dropped
+  callerSession?: boolean;       // opencode only: `--session <sessionId>` on every call, never `--fork`; the id starts
+                                 // with "ses"; resume is ignored for argv; other agents ignore it
+  live?: boolean;                // the agent's live transport (Adapter.live) instead of print mode; the caller keeps
+                                 // stdin open; throws for an agent without live
 }
 
 export interface Command {
   bin: string;                   // default binary name; the caller may replace it with a resolved path
   args: string[];
   env: Record<string, string>;   // mechanics env + CallOptions.env; apply on top of agentEnv()
-  stdin: string | null;          // text to write, then close; null: open no pipe (keeps an argv option additive)
+  stdin: string | null;          // text to write, then close; null: open no pipe (keeps an argv option additive).
+                                 // With live: the first text to write, and the pipe stays open (stdin codec: the
+                                 // prompt's line + "\n"; ACP: "")
 }
 
 export interface Usage {
@@ -111,12 +122,34 @@ export interface Caps {
   cleanExit: boolean;            // the final event counts only when the agent exits 0 (opencode)
 }
 
+export interface StdinLive {       // pi (rpc), claude (stream-json input)
+  kind: "stdin";
+  line(text: string): string;        // one JSON line, without the newline
+  read(e: Record<string, unknown>): string | null;  // the text of a user message the agent echoes as taken
+  settled(e: Record<string, unknown>): boolean;     // the agent is idle until the next line
+}
+export interface AcpLive {         // agy
+  kind: "acp";
+  config(o: CallOptions): Record<string, string>;   // config options in key order, set before the first prompt
+}
+
 export interface Adapter {
   caps: Caps;
   command(o: CallOptions): Command;  // pure
   parse(out: string): Parsed;        // pure; stdout and stderr together, matched per line
+  live?: StdinLive | AcpLive;        // pi, claude: stdin; agy: acp; codex, opencode: none
 }
 export const agents: Record<AgentName, Adapter>;
+export function protect(prompt: string): string;  // a leading space before a prompt that starts with -, @ or /
+
+// src/acp.ts: the shared protocol. The caller adds jsonrpc "2.0" and its own id, and matches the answers.
+export interface AcpRequest { method: string; params: Record<string, unknown> }
+export const acp: {
+  initialize(): AcpRequest;                            // { protocolVersion: 1, clientCapabilities: {} }
+  open(cwd: string, sessionId?: string): AcpRequest;   // session/new { cwd, mcpServers: [] }; with an id session/load
+  setConfig(sessionId: string, configId: string, value: string): AcpRequest;  // session/set_config_option
+  prompt(sessionId: string, text: string): AcpRequest; // session/prompt
+};
 
 export interface Ending {          // what the caller's spawn loop observed
   spawnError?: string;
@@ -132,9 +165,17 @@ export function decide(agent: AgentName, o: { resume: boolean }, end: Ending, p:
   decides in phase 4 whether it uses `command()` at all.
 - From 0.2 `parse` takes both streams of an agent with ACP: a `jsonrpc` line marks ACP.
 - `decide` returns a kind only. Each consumer words its own message (their tests assert different text).
-- `protect()` (leading space before a prompt that starts with `-`, `@` or `/`) and `newSessionId()` stay
-  internal in v0.1.
-- `./proc` v0.1 exports: `agentEnv(base?)`, `treeGroups`, `killTree(pid, graceMs?)`, `keepAwake`.
+- `protect()` is exported from 0.2 (a caller's own argv, e.g. pi-projects' live opencode). Live lines are not
+  protected (as pi-projects). `newSessionId()` stays in pi-projects.
+- `command()` argv order: fixed flags, caller `args`, model, thinking, schema, session (claude live adds its
+  input flags last).
+- ACP `parse`: `completed` from the last prompt answer (`stopReason`) or error answer, undone by later
+  output (a superseded prompt); the answer is the text after the last tool call; usage is set once a prompt
+  answer carried it, also for an unfinished run. Error text: `max_tokens` = "response truncated…", another
+  stop reason = "the run ended with reason <r>", a JSON-RPC error = its message, else "ACP error".
+- `./proc` exports: `agentEnv(base?)`, `treeGroups`, `killTree(pid, graceMs?)`, `keepAwake`; from 0.2
+  `isPidAlive(pid)`, `processStart(pid)`, `isSameProcess(pid, start)` (not for kills), `isProvenProcess(pid,
+  start)` (for kill paths), `claudeSessionExists(sessionId, home?, configDir?)` (I/O, so not in `command()`).
 
 ### Outcome precedence
 
@@ -188,8 +229,9 @@ earlier callers see. Anything that does not fit a seam is a breaking change and 
 ## 7. Package shape
 
 - npm `@gscode1/agent-adapters`, repo `gscode1/agent-adapters`, public, MIT.
-- `src/agents.ts` (table), `src/outcome.ts` (`decide`), `src/proc.ts`, `src/index.ts`. Exports: `.`
-  (table, types, `decide`) and `./proc`. A fixture path export may be added for consumers' own tests.
+- `src/agents.ts` (table), `src/acp.ts` (ACP builders and parser), `src/scan.ts` (line scanner and value
+  readers shared by both), `src/outcome.ts` (`decide`), `src/proc.ts`, `src/index.ts`. Exports: `.` (table,
+  types, `decide`, `acp`, `protect`) and `./proc`. A fixture path export may be added for consumers' own tests.
 - Build: `tsc` to `dist/*.js` + `.d.ts`, ES2022 ESM, `"type": "module"`, `engines.node >= 20.6`, no
   `node:` API newer than Node 20.
 - Versioning: semver, `0.x` until pi-tick has migrated (breaking = minor bump in `0.x`), `1.0.0` after.
@@ -200,7 +242,8 @@ earlier callers see. Anything that does not fit a seam is a breaking change and 
   child that ignores TERM and a grandchild in its own group; the `decide` precedence table, including
   "resume, newSession, completed, no error → session_lost".
 - `scripts/smoke.mjs <agent> [--record]`: real CLI in a temp dir on a cheap model: first call, resume,
-  bad model, resume of a missing session, kill mid-run, a refused tool. By hand on every CLI upgrade and
+  bad model, resume of a missing session, kill mid-run, a refused tool; live (pi, claude): start, one
+  mid-turn message, settle; ACP (agy): start and steer, load, load of a missing session, the deny probe. By hand on every CLI upgrade and
   before each minor release.
 
 ## 8. Decisions
