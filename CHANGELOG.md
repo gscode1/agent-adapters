@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (2026-12-07)
+## 0.3.0 (2026-12-08)
 
 Additive: every 0.2 call gives the same `command()`; `parse()` gives the same values plus the two new facts,
 except `final` of a claude run without a `result`.
