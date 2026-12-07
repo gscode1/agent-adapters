@@ -1,0 +1,17 @@
+{
+  "completed": true,
+  "error": "error_max_turns: Reached maximum number of turns (1)",
+  "final": "",
+  "answer": "",
+  "schemaFailed": false,
+  "sessionId": "e55c69a6-8d2a-4ae7-b208-fd7a8f6d0814",
+  "denied": [],
+  "usage": {
+    "input": 23451,
+    "output": 74,
+    "cost": 0.0312626
+  },
+  "plainTail": "",
+  "toolSeen": true,
+  "tornLine": false
+}

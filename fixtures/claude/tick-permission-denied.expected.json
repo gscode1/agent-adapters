@@ -1,0 +1,19 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "1. **curl**: Denied. The session has no way to approve permission prompts, so the `curl -s https://example.com` part was blocked automatically and never ran.\n2. **Write**: Worked. `/tmp/claude-outside.txt` now contains \"x\".",
+  "answer": "1. **curl**: Denied. The session has no way to approve permission prompts, so the `curl -s https://example.com` part was blocked automatically and never ran.\n2. **Write**: Worked. `/tmp/claude-outside.txt` now contains \"x\".",
+  "schemaFailed": false,
+  "sessionId": "cf533178-39c6-40de-962a-80ca9f5a4fe0",
+  "denied": [
+    "Bash"
+  ],
+  "usage": {
+    "input": 54245,
+    "output": 291,
+    "cost": 0.0833274
+  },
+  "plainTail": "",
+  "toolSeen": true,
+  "tornLine": false
+}

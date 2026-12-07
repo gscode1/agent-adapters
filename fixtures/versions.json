@@ -128,6 +128,27 @@
       "source": "scripts/smoke.mjs"
     }
   },
+  "agy/tick-interrupted.jsonl": {
+    "recorded": {
+      "version": "1.5.20",
+      "date": "2026-12-02",
+      "source": "pi-tick test/fixtures@46cda19 agy/interrupted.jsonl"
+    }
+  },
+  "agy/tick-model-error.jsonl": {
+    "recorded": {
+      "version": "1.5.20",
+      "date": "2026-12-02",
+      "source": "pi-tick test/fixtures@46cda19 agy/model-error.jsonl with agy/model-error.stderr appended (the stream a caller reads is stdout and stderr together)"
+    }
+  },
+  "agy/tick-success-tool.jsonl": {
+    "recorded": {
+      "version": "1.5.20",
+      "date": "2026-12-02",
+      "source": "pi-tick test/fixtures@46cda19 agy/success-tool.jsonl"
+    }
+  },
   "agy/tool.jsonl": {
     "recorded": {
       "version": "1.5.25",
@@ -242,6 +263,41 @@
       "version": "2.1.339",
       "date": "2026-12-07",
       "source": "scripts/smoke.mjs"
+    }
+  },
+  "claude/tick-killed.jsonl": {
+    "recorded": {
+      "version": "2.1.333",
+      "date": "2026-12-02",
+      "source": "pi-tick test/fixtures@46cda19 claude/killed.jsonl"
+    }
+  },
+  "claude/tick-max-turns.jsonl": {
+    "recorded": {
+      "version": "2.1.333",
+      "date": "2026-12-02",
+      "source": "pi-tick test/fixtures@46cda19 claude/max-turns.jsonl"
+    }
+  },
+  "claude/tick-model-error.jsonl": {
+    "recorded": {
+      "version": "2.1.333",
+      "date": "2026-12-02",
+      "source": "pi-tick test/fixtures@46cda19 claude/model-error.jsonl with claude/model-error.stderr appended (the stream a caller reads is stdout and stderr together)"
+    }
+  },
+  "claude/tick-permission-denied.jsonl": {
+    "recorded": {
+      "version": "2.1.333",
+      "date": "2026-12-02",
+      "source": "pi-tick test/fixtures@46cda19 claude/permission-denied.jsonl"
+    }
+  },
+  "claude/tick-success-tool.jsonl": {
+    "recorded": {
+      "version": "2.1.333",
+      "date": "2026-12-02",
+      "source": "pi-tick test/fixtures@46cda19 claude/success-tool.jsonl"
     }
   },
   "claude/two-results.jsonl": {

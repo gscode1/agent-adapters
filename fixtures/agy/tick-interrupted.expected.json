@@ -1,0 +1,16 @@
+{
+  "completed": true,
+  "error": "interrupted",
+  "final": "",
+  "answer": "",
+  "denied": [],
+  "usage": {
+    "input": 10364,
+    "output": 384,
+    "cost": null
+  },
+  "plainTail": "",
+  "sessionId": "00000000-0000-4000-8000-0000000000a2",
+  "toolSeen": true,
+  "tornLine": false
+}

@@ -1,0 +1,17 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "The working directory is `/tmp/fixture/repo`.\n\ndone",
+  "answer": "The working directory is `/tmp/fixture/repo`.\n\ndone",
+  "schemaFailed": false,
+  "sessionId": "ff5f510c-fb94-41ad-bf27-8a09d13a3d23",
+  "denied": [],
+  "usage": {
+    "input": 54000,
+    "output": 183,
+    "cost": 0.0790124
+  },
+  "plainTail": "",
+  "toolSeen": true,
+  "tornLine": false
+}
