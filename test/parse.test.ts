@@ -75,3 +75,9 @@ test("fold: push returns the event, null for plain, blank and torn lines; a snap
   assert.deepEqual([after.usage?.input, f.parsed().usage?.input], [1, 3]);
 });
 
+test("claude: a run without a result answers with its last assistant text; a result replaces it", () => {
+  const said = (text: string) => ({ type: "assistant", message: { content: [{ type: "text", text }, { type: "tool_use" }] } });
+  const killed = agents.claude.parse(lines(said("first"), said("second"), said("  ")));
+  assert.deepEqual([killed.completed, killed.final, killed.answer, killed.toolSeen], [false, "second", "second", true]);
+  assert.equal(agents.claude.parse(lines(said("second"), { type: "result", result: "done" })).final, "done");
+});

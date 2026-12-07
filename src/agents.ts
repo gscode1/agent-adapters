@@ -196,15 +196,16 @@ const claudeLive: StdinLive = {
 const claudeState = (): State => {
   const usage: Usage = { input: 0, output: 0, cost: null };
   const [texts, errors, denied] = [[] as string[], [] as string[], new Set<string>()];
-  let [results, schemaFailed, toolSeen] = [0, false, false];
+  let [results, schemaFailed, toolSeen, said] = [0, false, false, ""];
   let [sessionId, structured]: [string | undefined, unknown] = [undefined, undefined];
   return {
     event: (e) => {
       sessionId ??= str(e.session_id);
-      // from pi-tick extensions/tick/bin/agents/claude.mjs@46cda19
+      // from pi-tick extensions/tick/bin/agents/claude.mjs@46cda19: tool use, and a killed run's last assistant text.
       const content = e.type === "assistant" ? obj(e.message).content : undefined;
       for (const c of (Array.isArray(content) ? content : []).map(obj)) {
         if (c.type === "tool_use") toolSeen = true;
+        if (c.type === "text" && String(c.text ?? "").trim()) said = String(c.text);
       }
       if (e.type !== "result") return;
       results++;
@@ -230,9 +231,10 @@ const claudeState = (): State => {
       if (e.structured_output != null) structured = e.structured_output;
       schemaFailed ||= /structured_output/.test(String(e.subtype)); // error_max_structured_output_retries
     },
+    // Without a result (killed), the last assistant text is the best answer there is.
     parsed: () => ({
       completed: results > 0, error: errors.length ? errors.join("; ") : null,
-      final: texts.join("\n\n"), answer: texts.at(-1) ?? "",
+      final: results ? texts.join("\n\n") : said, answer: results ? (texts.at(-1) ?? "") : said,
       structured, schemaFailed, sessionId, denied: [...denied], usage: results ? usage : null, plainTail: "", toolSeen,
     }),
   };
