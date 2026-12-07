@@ -1,4 +1,18 @@
 {
+  "agy/acp-load.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "pi-projects test/fixtures@ec6494a agy-acp-load.jsonl"
+    }
+  },
+  "agy/acp-steer.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "pi-projects test/fixtures@ec6494a agy-acp-steer.jsonl"
+    }
+  },
   "agy/bad-model.jsonl": {
     "recorded": {
       "version": "1.5.25",
@@ -49,6 +63,27 @@
       "version": "1.5.25",
       "date": "2026-12-07",
       "source": "potok test/fixtures@df369e7 agy-schema-first.jsonl"
+    }
+  },
+  "agy/smoke-acp-load.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "agy/smoke-acp-missing-session.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "agy/smoke-acp-steer.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
     }
   },
   "agy/smoke-bad-model.jsonl": {
@@ -129,6 +164,13 @@
       "date": "2026-12-05",
       "source": "pi-projects test/fixtures@0a24555 claude-killed.jsonl",
       "note": "trimmed by hand to the fields the parser reads"
+    }
+  },
+  "claude/live-steer.jsonl": {
+    "recorded": {
+      "version": "2.1.339",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
     }
   },
   "claude/ok-trimmed.jsonl": {
@@ -414,6 +456,13 @@
       "version": null,
       "date": "2026-12-05",
       "source": "pi-projects test/fixtures@0a24555 pi-killed.jsonl (same file in potok test/fixtures@df369e7)"
+    }
+  },
+  "pi/live-steer.jsonl": {
+    "recorded": {
+      "version": "1.8.0",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
     }
   },
   "pi/model-error.jsonl": {

@@ -1,6 +1,8 @@
 // Parser rules that no recorded fixture shows yet (docs/agents.md).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { agents } from "../src/agents.ts";
 
 const lines = (...l: unknown[]) => l.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join("\n");
@@ -35,4 +37,18 @@ test("opencode: length is an error, a tool-calls step is not the end", () => {
 
 test("plainTail keeps the last five non-JSON lines", () => {
   assert.equal(agents.codex.parse(lines("a", "{torn", "b", "c", "  d  ", "", "e", "f")).plainTail, "b | c | d | e | f");
+});
+
+test("acp: an error answer ends the run with its message; max_tokens is truncated", () => {
+  const opened = { jsonrpc: "2.0", id: 2, result: { sessionId: "s1" } };
+  const refused = agents.agy.parse(lines(opened, { jsonrpc: "2.0", id: 3, error: { code: -32602, message: "invalid value for thought_level" } }));
+  assert.deepEqual([refused.completed, refused.error, refused.sessionId], [true, "invalid value for thought_level", "s1"]);
+  const cut = agents.agy.parse(lines(opened, { jsonrpc: "2.0", id: 4, result: { stopReason: "max_tokens", usage: { inputTokens: 1, outputTokens: 2 } } }));
+  assert.deepEqual([cut.completed, cut.error, cut.usage], [true, "response truncated: output token limit reached", { input: 1, output: 2, cost: null }]);
+});
+
+test("acp: output after a superseded prompt's answer un-completes, and that answer's usage stays", () => {
+  const steer = readFileSync(join(import.meta.dirname, "..", "fixtures", "agy", "acp-steer.jsonl"), "utf8").trimEnd().split("\n");
+  const p = agents.agy.parse(steer.slice(0, -2).join("\n"));
+  assert.deepEqual([p.completed, p.error, p.usage], [false, null, { input: 11132, output: 166, cost: null }]);
 });

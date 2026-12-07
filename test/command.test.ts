@@ -59,3 +59,44 @@ test("only claude takes the schema, and only codex reports a session total", () 
   assert.deepEqual(Object.entries(agents).filter(([, x]) => x.caps.usageScope === "session").map(([a]) => a), ["codex"]);
   assert.deepEqual(Object.entries(agents).filter(([, x]) => x.caps.cleanExit).map(([a]) => a), ["opencode"]);
 });
+
+test("thinking: after the model, per agent; opencode drops it without a model", () => {
+  const t: CallOptions = { ...first, model: "M", thinking: "high" };
+  assert.deepEqual(argv("pi", t), ["-p", "--mode", "json", "--model", "M", "--thinking", "high", "--session-id", "S"]);
+  assert.deepEqual(argv("claude", t), ["-p", "--output-format", "stream-json", "--verbose", "--model", "M", "--effort", "high", "--session-id", "S"]);
+  assert.deepEqual(argv("codex", t), ["exec", "--json", "-m", "M", "-c", 'model_reasoning_effort="high"', "-"]);
+  assert.deepEqual(argv("agy", t), ["--input-format", "stream-json", "--output-format", "stream-json", "--model", "M", "--effort", "high", "-p="]);
+  assert.deepEqual(argv("opencode", t), ["run", "--standalone", "--format", "json", "-m", "M#high"]);
+  assert.deepEqual(argv("opencode", { ...t, model: undefined }), ["run", "--standalone", "--format", "json"]);
+});
+
+test("opencode callerSession: --session on every call, never --fork", () => {
+  const o: CallOptions = { ...first, sessionId: "ses_1", callerSession: true };
+  assert.deepEqual(argv("opencode", o), ["run", "--standalone", "--format", "json", "--session", "ses_1"]);
+  assert.deepEqual(argv("opencode", { ...o, resume: true }), ["run", "--standalone", "--format", "json", "--session", "ses_1"]);
+  assert.deepEqual(argv("pi", o), argv("pi", { ...first, sessionId: "ses_1" }));
+});
+
+test("agy live: agy acp without the model and effort flags; they become config options, model first", () => {
+  const args = ["--settings", "{}", "--model=x-low", "--effort", "low", "--add-dir", "/d"];
+  assert.deepEqual(agents.agy.command({ ...first, live: true, args }), { bin: "agy", args: ["acp", "--settings", "{}", "--add-dir", "/d"], env: {}, stdin: "" });
+  const live = agents.agy.live;
+  assert.ok(live?.kind === "acp");
+  assert.deepEqual(Object.entries(live.config({ ...first, args })), [["model", "x-low"], ["thought_level", "low"]]);
+  assert.deepEqual(live.config({ ...first, args, model: "M", thinking: "high" }), { model: "M", thought_level: "high" });
+  assert.deepEqual(live.config(first), {});
+});
+
+test("codex and opencode have no live mode", () => {
+  assert.throws(() => agents.codex.command({ ...first, live: true }), /codex has no live mode/);
+  assert.throws(() => agents.opencode.command({ ...first, live: true }), /opencode has no live mode/);
+});
+
+test("pi and claude live: the prompt is the first stdin line, unprotected", () => {
+  const pi = agents.pi.command({ ...full, live: true });
+  assert.deepEqual([pi.bin, pi.args, pi.stdin], ["pi", ["--mode", "rpc", "--policy", "p", "--model", "M", "--session-id", "S"],
+    '{"type":"prompt","message":"/go","streamingBehavior":"steer"}\n']);
+  const claude = agents.claude.command({ ...full, live: true });
+  assert.deepEqual(claude.args.slice(-5), ["--resume", "S", "--input-format", "stream-json", "--replay-user-messages"]);
+  assert.equal(claude.stdin, '{"type":"user","message":{"role":"user","content":"/go"}}\n');
+});

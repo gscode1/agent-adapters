@@ -87,18 +87,23 @@ Before: tag potok v1 (it is `0.0.0` with no tag; it needs its first release flow
 Line references to pi-projects in this phase are at `0a24555` unless marked; re-pin them when the phase
 starts. Package first, released as `0.2.0`; potok bumps with no code change (proof of additivity):
 
-- [ ] `thinking` (pi `--thinking`, claude/codex `--effort`, as pi-projects `src/agents.ts:126-225`).
-- [ ] `callerSession` for opencode: `--session <id>` on every call, no `--fork` (decision 7).
-- [ ] `live` field with the stdin codec for pi (rpc, `streamingBehavior: "steer"`) and claude
+- [x] `thinking` (pi `--thinking`, claude/codex `--effort`, as pi-projects `src/agents.ts:126-225`).
+- [x] `callerSession` for opencode: `--session <id>` on every call, no `--fork` (decision 7).
+- [x] `live` field with the stdin codec for pi (rpc, `streamingBehavior: "steer"`) and claude
   (`--input-format stream-json --replay-user-messages`): `line`, `read`, `settled`, pure.
-- [ ] ACP (decision 13): shared request builders (`initialize`, `session/new`, `session/load`,
+- [x] ACP (decision 13): shared request builders (`initialize`, `session/new`, `session/load`,
   `session/set_config_option`, `session/prompt`) and parser, from pi-projects `src/agents.ts@ec6494a`;
   agy's entry (`agy acp`, `model` then `thought_level` as config options); fixtures `agy-acp-steer`,
   `agy-acp-load`. Fix: pi-projects adds `thoughtTokens` to output a second time.
-- [ ] `./proc`: `processStart`, `isPidAlive`, `isSameProcess`, `isProvenProcess`, `claudeSessionExists`.
-- [ ] Export `protect` if pi-projects' live opencode argv needs it. Live-mode fixtures.
-- [ ] `scripts/smoke.mjs`: a small ACP client to record agy, and the agy deny probe (does `agy acp`
+- [x] `./proc`: `processStart`, `isPidAlive`, `isSameProcess`, `isProvenProcess`, `claudeSessionExists`.
+- [x] Export `protect` if pi-projects' live opencode argv needs it. Live-mode fixtures.
+- [x] `scripts/smoke.mjs`: a small ACP client to record agy, and the agy deny probe (does `agy acp`
   take `--settings`; does a deny block an MCP call), run on every agy upgrade (agy #1966).
+  Done 2026-12-07 (#16): live fixtures `pi/live-steer`, `claude/live-steer`, `agy/smoke-acp-*`; `agy acp`
+  still refuses `--settings` on 1.5.25, so the MCP half could not run.
+
+The operator skipped the waits between phases on 2026-12-07: 0.2.0 was built before phase 2's week of
+use; the additivity proof is the unchanged 0.1 golden tests and corpus.
 
 Then pi-projects:
 

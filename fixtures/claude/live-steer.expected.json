@@ -1,0 +1,15 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "The command printed `SLEPT`. As you asked, the word is BANANA.",
+  "answer": "The command printed `SLEPT`. As you asked, the word is BANANA.",
+  "schemaFailed": false,
+  "sessionId": "45158910-30fa-467a-bb6a-5a576736da95",
+  "denied": [],
+  "usage": {
+    "input": 50665,
+    "output": 124,
+    "cost": 0.00249314
+  },
+  "plainTail": ""
+}
