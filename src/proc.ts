@@ -1,0 +1,89 @@
+// Process helpers for one agent run: the child environment and the process-tree kill (docs/design.md §4).
+// from potok src/proc.ts@df369e7
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+
+// Process groups of `root` and all its descendants. claude runs each Bash tool command in its own group, so
+// killing only the agent's group orphans them.
+export function treeGroups(root: number): Set<number> {
+  const out = new Set<number>();
+  let table: string;
+  try {
+    table = execFileSync("ps", ["-A", "-o", "pid=,ppid=,pgid="], { encoding: "utf8" });
+  } catch {
+    return out;
+  }
+  const children = new Map<number, number[]>();
+  const pgid = new Map<number, number>();
+  for (const line of table.trim().split("\n")) {
+    const [pid, ppid, group] = line.trim().split(/\s+/).map(Number);
+    if (pid === undefined || ppid === undefined || group === undefined) continue;
+    children.set(ppid, [...(children.get(ppid) ?? []), pid]);
+    pgid.set(pid, group);
+  }
+  const stack = [root];
+  for (let p = stack.pop(); p !== undefined; p = stack.pop()) {
+    const g = pgid.get(p);
+    if (g !== undefined && g > 1) out.add(g);
+    stack.push(...(children.get(p) ?? []));
+  }
+  return out;
+}
+
+function signalGroups(groups: Iterable<number>, sig: "SIGTERM" | "SIGKILL"): void {
+  for (const g of groups) {
+    try {
+      process.kill(-g, sig);
+    } catch {
+      // already gone
+    }
+  }
+}
+
+function anyGroupAlive(groups: Iterable<number>): boolean {
+  for (const g of groups) {
+    try {
+      process.kill(-g, 0);
+      return true;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "EPERM") return true;
+    }
+  }
+  return false;
+}
+
+// SIGTERM, then SIGKILL after `graceMs`, to every group in the tree. The groups are listed before SIGTERM: once
+// the agent dies its children belong to pid 1 and can no longer be found from it. `root` must lead its own group
+// (spawned with `detached: true`).
+export async function killTree(root: number, graceMs = 2000): Promise<void> {
+  const groups = treeGroups(root);
+  groups.add(root);
+  signalGroups(groups, "SIGTERM");
+  const until = Date.now() + graceMs;
+  while (Date.now() < until && anyGroupAlive(groups)) await new Promise((r) => setTimeout(r, 100));
+  for (const g of treeGroups(root)) groups.add(g);
+  signalGroups(groups, "SIGKILL");
+}
+
+// Keeps a Mac awake while `pid` lives. It stays in the caller's process group, so a group kill takes it along.
+export function keepAwake(pid: number): void {
+  const bin = "/usr/bin/caffeinate";
+  if (process.platform !== "darwin" || !existsSync(bin)) return;
+  const child = spawn(bin, ["-i", "-w", String(pid)], { stdio: "ignore" });
+  child.on("error", () => {}); // staying awake is a convenience, not a reason to fail
+  child.unref();
+}
+
+// Agents must not believe they are nested in the caller's agent (claude fails to authenticate under CLAUDECODE),
+// and git must not follow an inherited repository location. Logins and config locations stay. agy's names are
+// listed one by one: its LS_ADDRESS and CSRF_TOKEN would point a nested agy at the parent's language server.
+// OPENCODE_CONFIG* and OPENCODE_PERMISSION are a caller's policy, not nesting markers (design §8 item 11).
+const NESTED = /^(CLAUDECODE|AI_AGENT|AGENT|OPENCODE|OPENCODE_(SESSION_ID|TERMINAL)|PI_CODING_AGENT|PI_SESSION_ID|PI_SESSION_FILE|CLAUDE_CODE_\w+|PI_CODING_AGENT_\w+|CODEX_(CI|SESSION_ID|THREAD_ID|TOOL_CALL_ID|VERSION|SANDBOX\w*)|ANTIGRAVITY_(AGENT|AGENTAPI_EXE|CONVERSATION_ID|CSRF_TOKEN|LS_ADDRESS|LS_VERSION|SOURCE_METADATA|TRAJECTORY_ID))$/;
+const LOGIN = /^(CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CODE_USE_(?!\w*_FILE_DESCRIPTOR$)\w+|PI_CODING_AGENT_DIR|PI_CODING_AGENT_SESSION_DIR)$/;
+const GIT = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY", "GIT_NAMESPACE"];
+
+export function agentEnv(base: Record<string, string | undefined> = process.env): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = { ...base, GIT_TERMINAL_PROMPT: "0" };
+  for (const k of Object.keys(env)) if ((NESTED.test(k) && !LOGIN.test(k)) || GIT.includes(k)) delete env[k];
+  return env;
+}
