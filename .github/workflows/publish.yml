@@ -1,0 +1,37 @@
+name: publish
+# As pi-projects: pushing a v*.*.* tag publishes via npm trusted publishing (OIDC, no token) with
+# provenance, then creates the GitHub release with the CHANGELOG section as its notes.
+on:
+  push:
+    tags:
+      - "v*.*.*"
+permissions:
+  contents: write
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Verify tag matches package version
+        run: node -e "if ('v' + require('./package.json').version !== process.env.GITHUB_REF_NAME) throw new Error('tag does not match package version')"
+      # The release note lists the CLI versions of the recorded corpus (AGENTS.md, Git workflow).
+      - name: Release notes from CHANGELOG.md
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{if(f)exit; if(index($0,"## " v " ")==1)f=1; next} f' CHANGELOG.md > notes.md
+          test -s notes.md
+      # prepack builds dist/.
+      - run: npm publish --access public --provenance
+      # Tolerates an existing release, as pi-projects does.
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md
