@@ -11,5 +11,6 @@
     "output": 0,
     "cost": null
   },
-  "plainTail": "No conversation found with session ID: 80cc8973-64b0-40a7-866a-dc8513d65a33"
+  "plainTail": "No conversation found with session ID: 80cc8973-64b0-40a7-866a-dc8513d65a33",
+  "tornLine": false
 }

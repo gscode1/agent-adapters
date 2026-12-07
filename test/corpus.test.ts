@@ -39,16 +39,23 @@ test("every fixture parses to its expected Parsed", () => {
   }
 });
 
+// The fold, fed line by line and read after every line, agrees with parse() of the text so far.
 test("a fixture cut at any line, or inside one, never throws and never succeeds without its end event", () => {
   for (const f of fixtures) {
     const lines = readFileSync(join(root, f), "utf8").split("\n");
+    const fold = agents[agentOf(f)].fold();
     for (let i = 0; i < lines.length; i++) {
       const whole = lines.slice(0, i);
       const line = lines[i] ?? "";
-      for (const cut of [whole.join("\n"), [...whole, line.slice(0, line.length >> 1)].join("\n")]) {
+      const half = line.slice(0, line.length >> 1);
+      assert.deepEqual(fold.parsed(), agents[agentOf(f)].parse(whole.join("\n")), `${f} folded to line ${i}`);
+      fold.push(line);
+      for (const cut of [whole.join("\n"), [...whole, half].join("\n")]) {
         const p = agents[agentOf(f)].parse(cut);
         if (p.completed && !p.error) assert.ok(cut.split("\n").some((l) => END[agentOf(f)].test(l) && l.endsWith("}")), `${f} cut at line ${i}`);
       }
+      if (half.startsWith("{")) assert.equal(agents[agentOf(f)].parse([...whole, half].join("\n")).tornLine, true, `${f} torn at line ${i}`);
     }
+    assert.equal(fold.parsed().tornLine, false, f);
   }
 });

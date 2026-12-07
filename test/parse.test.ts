@@ -52,3 +52,16 @@ test("acp: output after a superseded prompt's answer un-completes, and that answ
   const p = agents.agy.parse(steer.slice(0, -2).join("\n"));
   assert.deepEqual([p.completed, p.error, p.usage], [false, null, { input: 11132, output: 166, cost: null }]);
 });
+
+test("fold: push returns the event, null for plain, blank and torn lines; a snapshot is not changed by later lines", () => {
+  const f = agents.pi.fold();
+  assert.deepEqual([f.push('{"type":"session","id":"S"}'), f.push("plain"), f.push(""), f.push('{"type":"mess')], [{ type: "session", id: "S" }, null, null, null]);
+  const before = f.parsed();
+  assert.deepEqual([before.sessionId, before.plainTail, before.tornLine, before.usage], ["S", "plain", true, null]);
+  f.push(JSON.stringify({ type: "message_end", message: { role: "assistant", content: [{ type: "text", text: "hi" }], usage: { input: 1 } } }));
+  assert.deepEqual([before.final, before.usage, f.parsed().final, f.parsed().usage], ["", null, "hi", { input: 1, output: 0, cost: null }]);
+  const after = f.parsed();
+  f.push(JSON.stringify({ type: "message_end", message: { role: "assistant", usage: { input: 2 } } }));
+  assert.deepEqual([after.usage?.input, f.parsed().usage?.input], [1, 3]);
+});
+

@@ -2,7 +2,7 @@
 // §4). Process helpers: ./proc.
 export { acp, type AcpRequest } from "./acp.ts";
 export {
-  agents, protect, type AcpLive, type Adapter, type AgentName, type CallOptions, type Caps, type Command, type Parsed, type StdinLive,
-  type Thinking, type Usage,
+  agents, protect, type AcpLive, type Adapter, type AgentName, type CallOptions, type Caps, type Command, type Fold, type Parsed,
+  type StdinLive, type Thinking, type Usage,
 } from "./agents.ts";
 export { decide, type Ending, type OutcomeKind } from "./outcome.ts";

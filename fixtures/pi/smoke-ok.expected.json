@@ -11,5 +11,6 @@
   },
   "plainTail": "Warning: No project session found with id '93dcdd26-7114-4098-8da2-0e962e718665'; creating a new session with that id.",
   "sessionId": "93dcdd26-7114-4098-8da2-0e962e718665",
-  "newSession": true
+  "newSession": true,
+  "tornLine": false
 }

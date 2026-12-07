@@ -11,5 +11,6 @@
     "output": 0,
     "cost": null
   },
-  "plainTail": ""
+  "plainTail": "",
+  "tornLine": false
 }

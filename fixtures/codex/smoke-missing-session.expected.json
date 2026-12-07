@@ -5,5 +5,6 @@
   "answer": "",
   "denied": [],
   "usage": null,
-  "plainTail": "Error: thread/resume: thread/resume failed: no rollout found for thread id f0e38f40-f34c-4171-aec7-a38ddc76c2c4 (code -32600)"
+  "plainTail": "Error: thread/resume: thread/resume failed: no rollout found for thread id f0e38f40-f34c-4171-aec7-a38ddc76c2c4 (code -32600)",
+  "tornLine": false
 }

@@ -6,5 +6,6 @@
   "denied": [],
   "usage": null,
   "plainTail": "error: conversation \"ed57667d-72ce-4516-a70f-8c7c3202cf31\" not found",
-  "sessionId": "ed57667d-72ce-4516-a70f-8c7c3202cf31"
+  "sessionId": "ed57667d-72ce-4516-a70f-8c7c3202cf31",
+  "tornLine": false
 }
