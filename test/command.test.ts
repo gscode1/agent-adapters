@@ -100,3 +100,17 @@ test("pi and claude live: the prompt is the first stdin line, unprotected", () =
   assert.deepEqual(claude.args.slice(-5), ["--resume", "S", "--input-format", "stream-json", "--replay-user-messages"]);
   assert.equal(claude.stdin, '{"type":"user","message":{"role":"user","content":"/go"}}\n');
 });
+
+test("noSession: pi and claude drop their session flag, the others give a first call; resume or callerSession throws", () => {
+  const o: CallOptions = { ...first, noSession: true };
+  assert.deepEqual(argv("pi", o), ["-p", "--mode", "json", "--no-session"]);
+  assert.deepEqual(argv("pi", { ...o, live: true }), ["--mode", "rpc", "--no-session"]);
+  assert.deepEqual(argv("claude", { ...o, args: ["--policy", "p"], model: "M" }),
+    ["-p", "--output-format", "stream-json", "--verbose", "--policy", "p", "--model", "M", "--no-session-persistence"]);
+  assert.deepEqual(argv("claude", { ...o, live: true }).slice(-4), ["--no-session-persistence", "--input-format", "stream-json", "--replay-user-messages"]);
+  for (const a of ["agy", "codex", "opencode"] as const) assert.deepEqual(agents[a].command(o), agents[a].command({ ...first, sessionId: "" }), a);
+  for (const a of Object.keys(agents) as AgentName[]) {
+    assert.throws(() => agents[a].command({ ...o, resume: true }), /noSession/, a);
+    assert.throws(() => agents[a].command({ ...o, callerSession: true }), /noSession/, a);
+  }
+});

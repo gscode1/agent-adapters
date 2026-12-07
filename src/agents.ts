@@ -18,6 +18,9 @@ export interface CallOptions {
   thinking?: Thinking; // opencode needs `model` (a model variant); without one it is dropped
   callerSession?: boolean; // opencode only: `--session <sessionId>` on every call, never `--fork`; the id starts with "ses"
   live?: boolean; // the agent's live transport (Adapter.live) instead of print mode; throws for an agent without one
+  // A run nobody resumes: pi --no-session, claude --no-session-persistence; the others get a first call's argv.
+  // sessionId is ignored; throws with resume or callerSession.
+  noSession?: boolean;
 }
 
 export interface Command {
@@ -100,6 +103,11 @@ const noLive = (agent: string, o: CallOptions): void => {
   if (o.live) throw new Error(`${agent} has no live mode`);
 };
 
+const noSession = (o: CallOptions): boolean => {
+  if (o.noSession && (o.resume || o.callerSession)) throw new Error("noSession cannot resume or keep a caller session");
+  return !!o.noSession;
+};
+
 const cmd = (bin: string, args: string[], o: CallOptions, stdin: string, env: Record<string, string> = {}): Command => ({
   bin, args, env: { ...env, ...o.env }, stdin,
 });
@@ -155,7 +163,7 @@ const pi: Adapter = {
     ...(o.live ? ["--mode", "rpc"] : ["-p", "--mode", "json"]), ...(o.args ?? []),
     ...(o.model ? ["--model", o.model] : []),
     ...(o.thinking ? ["--thinking", o.thinking] : []),
-    "--session-id", o.sessionId,
+    ...(noSession(o) ? ["--no-session"] : ["--session-id", o.sessionId]),
   ], o, o.live ? `${piLive.line(o.prompt)}\n` : protect(o.prompt)),
   ...reader(piState),
   live: piLive,
@@ -218,7 +226,7 @@ const claude: Adapter = {
     ...(o.model ? ["--model", o.model] : []),
     ...(o.thinking ? ["--effort", o.thinking] : []),
     ...(o.schema ? ["--json-schema", o.schema] : []),
-    o.resume ? "--resume" : "--session-id", o.sessionId,
+    ...(noSession(o) ? ["--no-session-persistence"] : [o.resume ? "--resume" : "--session-id", o.sessionId]),
     ...(o.live ? ["--input-format", "stream-json", "--replay-user-messages"] : []),
   ], o, o.live ? `${claudeLive.line(o.prompt)}\n` : protect(o.prompt)),
   ...reader(claudeState),
@@ -249,7 +257,7 @@ const codexState = (): State => {
 const codex: Adapter = {
   caps: { usageScope: "session", schemaFlag: false, cleanExit: false },
   // codex assigns the thread id, so sessionId is only used to resume. `-`: the prompt is on stdin.
-  command: (o) => (noLive("codex", o), cmd("codex", [
+  command: (o) => (noLive("codex", o), noSession(o), cmd("codex", [
     "exec", ...(o.resume ? ["resume"] : []), "--json",
     // -m may not repeat and beats -c model=, so the caller's goes when model is set.
     ...(o.model ? [...without(o.args ?? [], ["-m", "--model"]), "-m", o.model] : (o.args ?? [])),
@@ -295,7 +303,7 @@ const agy: Adapter = {
   // agy assigns the conversation id. It ignores a plain piped stdin; a bare -p takes the next argument, hence `-p=`.
   // Live is `agy acp`, which exits with its usage on --model and --effort: they become config options (live.config).
   // A caller's --settings stays: `agy acp` refuses it (1.5.25), and a deny must fail loudly, not vanish (design §3).
-  command: (o) => o.live ? cmd("agy", ["acp", ...without(o.args ?? [], ["--model", "--effort"])], o, "") : cmd("agy", [
+  command: (o) => (noSession(o), o.live) ? cmd("agy", ["acp", ...without(o.args ?? [], ["--model", "--effort"])], o, "") : cmd("agy", [
     "--input-format", "stream-json", "--output-format", "stream-json", ...(o.args ?? []),
     ...(o.model ? ["--model", o.model] : []),
     ...(o.thinking ? ["--effort", o.thinking] : []),
@@ -352,7 +360,7 @@ const opencode: Adapter = {
   // --standalone: a private server under this process, so killTree reaches its tools. opencode assigns the id;
   // a resume forks it, as a plain --session creates a missing one (callerSession wants exactly that). The file
   // watcher walks / and $HOME first (40 s). Thinking picks the model's variant, so it needs a model.
-  command: (o) => (noLive("opencode", o), cmd("opencode", [
+  command: (o) => (noLive("opencode", o), noSession(o), cmd("opencode", [
     "run", "--standalone", "--format", "json", ...(o.args ?? []),
     ...(o.model ? ["-m", o.thinking ? `${o.model}#${o.thinking}` : o.model] : []),
     ...(o.callerSession ? ["--session", o.sessionId] : o.resume ? ["--session", o.sessionId, "--fork"] : []),
