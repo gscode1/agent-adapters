@@ -1,24 +1,16 @@
-// agentEnv keep/drop lists, killTree, and a run of each agent's command() through the fake agent.
+// agentEnv keep/drop lists, killTree, the pid proofs, claudeSessionExists, and a run of each agent's command() through the fake agent.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agents, type AgentName } from "../src/agents.ts";
 import { decide } from "../src/outcome.ts";
-import { agentEnv, killTree } from "../src/proc.ts";
+import { agentEnv, claudeSessionExists, isPidAlive, isProvenProcess, isSameProcess, killTree, processStart } from "../src/proc.ts";
 
 const fake = join(import.meta.dirname, "fake-agent.mjs");
 const fixtures = join(import.meta.dirname, "..", "fixtures");
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 test("agentEnv drops nesting markers and git locations, keeps logins and policy", () => {
   const keep = ["PATH", "HOME", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "PI_CODING_AGENT_DIR", "PI_CODING_AGENT_SESSION_DIR",
@@ -48,8 +40,8 @@ test("killTree kills an agent that ignores SIGTERM and its grandchild in another
     }
     await killTree(p.agent, 300);
     await exited;
-    for (let i = 0; i < 50 && alive(p.grandchild); i++) await new Promise((r) => setTimeout(r, 50));
-    assert.equal(alive(p.grandchild), false);
+    for (let i = 0; i < 50 && isPidAlive(p.grandchild); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(isPidAlive(p.grandchild), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -73,6 +65,36 @@ test("each agent's command runs, replays, parses and decides ok", { timeout: 30_
       assert.deepEqual([seen.argv, seen.stdin, seen.env.POLICY], [c.args, c.stdin, "1"], agent);
       assert.equal(decide(agent, { resume: false }, { code, signal: null }, agents[agent].parse(out)), "ok", agent);
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// from pi-projects test/proc.test.ts@ec6494a
+test("isSameProcess detects a different start time", () => {
+  const start = processStart(process.pid);
+  assert.ok(start);
+  assert.equal(isSameProcess(process.pid, start), true);
+  const tz = process.env.TZ; // a time zone change (travel) must not make a live process look new
+  process.env.TZ = "Asia/Tokyo";
+  try { assert.equal(isSameProcess(process.pid, start), true); } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+  assert.equal(isSameProcess(process.pid, "Thu Jan  1 00:00:00 1970"), false);
+  assert.equal(isPidAlive(2 ** 22 + 12345), false);
+});
+
+test("isProvenProcess needs a recorded start time", () => {
+  assert.equal(isProvenProcess(process.pid, processStart(process.pid)), true);
+  assert.equal(isProvenProcess(process.pid, null), false);
+});
+
+test("claudeSessionExists looks under any project folder, in CLAUDE_CONFIG_DIR when set", () => {
+  const dir = mkdtempSync(join(tmpdir(), "aa-claude-"));
+  try {
+    assert.equal(claudeSessionExists("S", dir, ""), false);
+    mkdirSync(join(dir, ".claude", "projects", "-work"), { recursive: true });
+    writeFileSync(join(dir, ".claude", "projects", "-work", "S.jsonl"), "");
+    assert.deepEqual([claudeSessionExists("S", dir, ""), claudeSessionExists("T", dir, "")], [true, false]);
+    assert.equal(claudeSessionExists("S", join(dir, "other"), join(dir, ".claude")), true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

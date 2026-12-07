@@ -1,7 +1,52 @@
-// Process helpers for one agent run: the child environment and the process-tree kill (docs/design.md §4).
+// Process helpers for one agent run: the child environment, the process-tree kill, pid proofs and claude's session
+// lookup (docs/design.md §4). The package's I/O lives here, never in the adapter table.
 // from potok src/proc.ts@df369e7
-import { execFileSync, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+// from pi-projects src/proc.ts@ec6494a, verbatim to the end of isProvenProcess.
+// from pi-tick run-registry.mjs: EPERM proves the pid exists; only ESRCH means gone.
+export function isPidAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+// from pi-tick run-registry.mjs: start time as `ps` prints it, to detect pid reuse. In UTC: local time changes with the zone.
+export function processStart(pid: number): string | null {
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  const r = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8", env: { ...process.env, LC_ALL: "C", TZ: "UTC" } });
+  if (r.status !== 0 || !r.stdout) return null;
+  return r.stdout.trim().replace(/\s+/g, " ") || null;
+}
+
+// Alive and still the same process; an unverifiable start time trusts the pid alone. Not for kills.
+export function isSameProcess(pid: number, start: string | null | undefined): boolean {
+  if (!isPidAlive(pid)) return false;
+  if (!start) return true;
+  const now = processStart(pid);
+  return now === null || now === start;
+}
+
+// For kill paths: a reused pid belongs to a stranger, so an unrecorded or unreadable start time proves nothing.
+export function isProvenProcess(pid: number, start: string | null | undefined): boolean {
+  return !!start && isPidAlive(pid) && processStart(pid) === start;
+}
+
+// from pi-projects src/agents.ts@ec6494a: claude's --session-id fails on an existing session and --resume on a
+// missing one, so a caller looks for the session file under any project folder (in CLAUDE_CONFIG_DIR when set, as
+// claude does) to set CallOptions.resume.
+export function claudeSessionExists(sessionId: string, home = homedir(), configDir = process.env.CLAUDE_CONFIG_DIR): boolean {
+  const root = join(configDir || join(home, ".claude"), "projects");
+  if (!existsSync(root)) return false;
+  return readdirSync(root).some((dir) => existsSync(join(root, dir, `${sessionId}.jsonl`)));
+}
 
 // Process groups of `root` and all its descendants. claude runs each Bash tool command in its own group, so
 // killing only the agent's group orphans them.
