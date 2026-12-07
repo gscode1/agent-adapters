@@ -48,9 +48,11 @@ export function claudeSessionExists(sessionId: string, home = homedir(), configD
   return readdirSync(root).some((dir) => existsSync(join(root, dir, `${sessionId}.jsonl`)));
 }
 
-// Process groups of `root` and all its descendants. claude runs each Bash tool command in its own group, so
-// killing only the agent's group orphans them.
-export function treeGroups(root: number): Set<number> {
+// What killTree signals: a negative number is a process group, a positive one a single pid. claude runs each Bash
+// tool command in its own group, so killing only the agent's group orphans them. Root's own group is signalled
+// only when root leads it: otherwise it is the caller's group, and root and the descendants still in it are
+// signalled one by one, so the caller never kills itself.
+function treeTargets(root: number): Set<number> {
   const out = new Set<number>();
   let table: string;
   try {
@@ -66,29 +68,36 @@ export function treeGroups(root: number): Set<number> {
     children.set(ppid, [...(children.get(ppid) ?? []), pid]);
     pgid.set(pid, group);
   }
+  const rootGroup = pgid.get(root);
   const stack = [root];
   for (let p = stack.pop(); p !== undefined; p = stack.pop()) {
     const g = pgid.get(p);
-    if (g !== undefined && g > 1) out.add(g);
+    if (g !== undefined && g === rootGroup && g !== root) out.add(p);
+    else if (g !== undefined && g > 1) out.add(-g);
     stack.push(...(children.get(p) ?? []));
   }
   return out;
 }
 
-function signalGroups(groups: Iterable<number>, sig: "SIGTERM" | "SIGKILL"): void {
-  for (const g of groups) {
+// Process groups of `root` and its descendants that are safe to signal (see treeTargets).
+export function treeGroups(root: number): Set<number> {
+  return new Set([...treeTargets(root)].filter((t) => t < 0).map((t) => -t));
+}
+
+function signal(targets: Iterable<number>, sig: "SIGTERM" | "SIGKILL"): void {
+  for (const t of targets) {
     try {
-      process.kill(-g, sig);
+      process.kill(t, sig);
     } catch {
       // already gone
     }
   }
 }
 
-function anyGroupAlive(groups: Iterable<number>): boolean {
-  for (const g of groups) {
+function anyAlive(targets: Iterable<number>): boolean {
+  for (const t of targets) {
     try {
-      process.kill(-g, 0);
+      process.kill(t, 0);
       return true;
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === "EPERM") return true;
@@ -97,17 +106,19 @@ function anyGroupAlive(groups: Iterable<number>): boolean {
   return false;
 }
 
-// SIGTERM, then SIGKILL after `graceMs`, to every group in the tree. The groups are listed before SIGTERM: once
-// the agent dies its children belong to pid 1 and can no longer be found from it. `root` must lead its own group
-// (spawned with `detached: true`).
+// SIGTERM, then SIGKILL after `graceMs`, to every group in the tree. The targets are listed before SIGTERM: once
+// the agent dies its children belong to pid 1 and can no longer be found from it. `root` should lead its own
+// group (spawned with `detached: true`); if it does not, it and its descendants in that group are killed by pid
+// and the group itself, the caller's, is left alone. Group `root` exists only if root leads it, so adding it is
+// safe and covers a failed `ps`.
 export async function killTree(root: number, graceMs = 2000): Promise<void> {
-  const groups = treeGroups(root);
-  groups.add(root);
-  signalGroups(groups, "SIGTERM");
+  const targets = treeTargets(root);
+  targets.add(-root);
+  signal(targets, "SIGTERM");
   const until = Date.now() + graceMs;
-  while (Date.now() < until && anyGroupAlive(groups)) await new Promise((r) => setTimeout(r, 100));
-  for (const g of treeGroups(root)) groups.add(g);
-  signalGroups(groups, "SIGKILL");
+  while (Date.now() < until && anyAlive(targets)) await new Promise((r) => setTimeout(r, 100));
+  for (const t of treeTargets(root)) targets.add(t);
+  signal(targets, "SIGKILL");
 }
 
 // Keeps a Mac awake while `pid` lives. It stays in the caller's process group, so a group kill takes it along.
