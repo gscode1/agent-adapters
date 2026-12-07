@@ -1,0 +1,265 @@
+{
+  "agy/bad-model.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 agy-bad-model.jsonl"
+    }
+  },
+  "agy/killed.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 agy-killed.jsonl"
+    }
+  },
+  "agy/missing-conv.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 agy-missing-conv.jsonl"
+    }
+  },
+  "agy/ok-synthetic.jsonl": {
+    "synthetic": "pi-projects test/fixtures@0a24555 agy-ok.jsonl: step usage vs cumulative result usage, written by hand"
+  },
+  "agy/ok.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 agy-ok.jsonl"
+    }
+  },
+  "agy/reask-json-schema.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 agy-reask-json-schema.jsonl"
+    }
+  },
+  "agy/reask.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 agy-reask.jsonl"
+    }
+  },
+  "agy/schema-first.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 agy-schema-first.jsonl"
+    }
+  },
+  "agy/tool.jsonl": {
+    "recorded": {
+      "version": "1.5.25",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 agy-tool.jsonl"
+    }
+  },
+  "claude/bad-model.jsonl": {
+    "recorded": {
+      "version": "2.1.337",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 claude-bad-model.jsonl"
+    }
+  },
+  "claude/denied.jsonl": {
+    "recorded": {
+      "version": null,
+      "date": "2026-12-05",
+      "source": "pi-projects test/fixtures@0a24555 claude-denied.jsonl",
+      "note": "trimmed by hand to the fields the parser reads"
+    }
+  },
+  "claude/is-error.jsonl": {
+    "recorded": {
+      "version": null,
+      "date": "2026-12-05",
+      "source": "pi-projects test/fixtures@0a24555 claude-is-error.jsonl",
+      "note": "trimmed by hand to the fields the parser reads"
+    }
+  },
+  "claude/killed.jsonl": {
+    "recorded": {
+      "version": null,
+      "date": "2026-12-05",
+      "source": "pi-projects test/fixtures@0a24555 claude-killed.jsonl",
+      "note": "trimmed by hand to the fields the parser reads"
+    }
+  },
+  "claude/ok-trimmed.jsonl": {
+    "recorded": {
+      "version": null,
+      "date": "2026-12-05",
+      "source": "pi-projects test/fixtures@0a24555 claude-ok.jsonl",
+      "note": "trimmed by hand to the fields the parser reads"
+    }
+  },
+  "claude/ok.jsonl": {
+    "recorded": {
+      "version": "2.1.337",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 claude-ok.jsonl"
+    }
+  },
+  "claude/reask-ok.jsonl": {
+    "recorded": {
+      "version": "2.1.337",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 claude-reask-ok.jsonl"
+    }
+  },
+  "claude/schema-ok.jsonl": {
+    "recorded": {
+      "version": "2.1.337",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 claude-schema-ok.jsonl"
+    }
+  },
+  "claude/two-results.jsonl": {
+    "recorded": {
+      "version": null,
+      "date": "2026-12-05",
+      "source": "pi-projects test/fixtures@0a24555 claude-two-results.jsonl",
+      "note": "trimmed by hand to the fields the parser reads"
+    }
+  },
+  "codex/bad-model.jsonl": {
+    "recorded": {
+      "version": "0.174.0",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 codex-bad-model.jsonl"
+    }
+  },
+  "codex/edit.jsonl": {
+    "recorded": {
+      "version": "0.174.0",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 codex-edit.jsonl"
+    }
+  },
+  "codex/error.jsonl": {
+    "synthetic": "pi-projects test/fixtures@0a24555 codex-error.jsonl: a retry error followed by turn.failed, written by hand"
+  },
+  "codex/killed.jsonl": {
+    "recorded": {
+      "version": "0.174.0",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 codex-killed.jsonl"
+    }
+  },
+  "codex/ok.jsonl": {
+    "recorded": {
+      "version": "0.174.0",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 codex-ok.jsonl"
+    }
+  },
+  "codex/shell-diff.jsonl": {
+    "recorded": {
+      "version": null,
+      "date": "2026-12-06",
+      "source": "pi-projects test/fixtures@0a24555 codex-ok.jsonl"
+    }
+  },
+  "codex/tool.jsonl": {
+    "recorded": {
+      "version": "0.174.0",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 codex-tool.jsonl"
+    }
+  },
+  "opencode/background.jsonl": {
+    "recorded": {
+      "version": "2.4.4",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 opencode-background.jsonl"
+    }
+  },
+  "opencode/bad-model.jsonl": {
+    "recorded": {
+      "version": "2.4.4",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 opencode-bad-model.jsonl"
+    }
+  },
+  "opencode/free-limit.jsonl": {
+    "recorded": {
+      "version": null,
+      "date": "2026-12-06",
+      "source": "pi-projects test/fixtures@0a24555 opencode-error.jsonl"
+    }
+  },
+  "opencode/killed.jsonl": {
+    "recorded": {
+      "version": "2.4.4",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 opencode-killed.jsonl"
+    }
+  },
+  "opencode/missing-session.jsonl": {
+    "recorded": {
+      "version": "2.4.4",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 opencode-missing-session.jsonl"
+    }
+  },
+  "opencode/ok.jsonl": {
+    "recorded": {
+      "version": "2.4.4",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 opencode-ok.jsonl"
+    }
+  },
+  "opencode/reask.jsonl": {
+    "recorded": {
+      "version": "2.4.4",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 opencode-reask.jsonl"
+    }
+  },
+  "opencode/schema-first.jsonl": {
+    "recorded": {
+      "version": "2.4.4",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 opencode-schema-first.jsonl"
+    }
+  },
+  "opencode/tool.jsonl": {
+    "recorded": {
+      "version": "2.4.4",
+      "date": "2026-12-07",
+      "source": "potok test/fixtures@df369e7 opencode-tool.jsonl"
+    }
+  },
+  "opencode/write-shell.jsonl": {
+    "recorded": {
+      "version": null,
+      "date": "2026-12-06",
+      "source": "pi-projects test/fixtures@0a24555 opencode-ok.jsonl"
+    }
+  },
+  "pi/killed.jsonl": {
+    "recorded": {
+      "version": null,
+      "date": "2026-12-05",
+      "source": "pi-projects test/fixtures@0a24555 pi-killed.jsonl (same file in potok test/fixtures@df369e7)"
+    }
+  },
+  "pi/model-error.jsonl": {
+    "recorded": {
+      "version": null,
+      "date": "2026-12-05",
+      "source": "pi-projects test/fixtures@0a24555 pi-model-error.jsonl (same file in potok test/fixtures@df369e7)"
+    }
+  },
+  "pi/ok.jsonl": {
+    "recorded": {
+      "version": null,
+      "date": "2026-12-05",
+      "source": "pi-projects test/fixtures@0a24555 pi-ok.jsonl (same file in potok test/fixtures@df369e7)"
+    }
+  }
+}
