@@ -53,6 +53,16 @@ test("acp: output after a superseded prompt's answer un-completes, and that answ
   assert.deepEqual([p.completed, p.error, p.usage], [false, null, { input: 11132, output: 166, cost: null }]);
 });
 
+test("pi toolSeen: a tool execution, a tool message (also in messages[]), tool results, a tool-call delta; latched", () => {
+  const seen = (...e: unknown[]) => agents.pi.parse(lines(...e)).toolSeen;
+  assert.equal(seen({ type: "tool_execution_start" }, { type: "agent_end" }), true);
+  assert.equal(seen({ type: "message_end", message: { role: "assistant", content: [{ type: "toolCall" }] } }), true);
+  assert.equal(seen({ type: "agent_end", messages: [{ role: "user" }, { role: "toolResult" }] }), true);
+  assert.equal(seen({ type: "turn_end", toolResults: [{}] }), true);
+  assert.equal(seen({ type: "message_update", assistantMessageEvent: { type: "toolcall_delta" } }), true);
+  assert.equal(seen({ type: "turn_end", toolResults: [], message: { role: "assistant", stopReason: "stop" } }), false);
+});
+
 test("fold: push returns the event, null for plain, blank and torn lines; a snapshot is not changed by later lines", () => {
   const f = agents.pi.fold();
   assert.deepEqual([f.push('{"type":"session","id":"S"}'), f.push("plain"), f.push(""), f.push('{"type":"mess')], [{ type: "session", id: "S" }, null, null, null]);

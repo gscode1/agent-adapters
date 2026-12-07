@@ -50,6 +50,7 @@ export interface Parsed {
   denied: string[]; // refused tools: reported, not a failure
   usage: Usage | null;
   plainTail: string; // the last 5 non-JSON lines: login, flag and setup failures
+  toolSeen?: boolean; // a tool call or result was seen; pi, claude, agy print (else not reported: maybe)
   tornLine?: boolean; // a line starting with "{" was not JSON (a kill tore it); every agent
 }
 
@@ -126,12 +127,24 @@ const piLive: StdinLive = {
   settled: (e) => e.type === "agent_settled" || (e.type === "response" && e.command === "prompt" && e.success === false),
 };
 
+// from pi-tick extensions/tick/bin/agents/pi.mjs@46cda19 (messageShowsTool, eventShowsTool): a tool execution, a
+// message with a tool call or result (also inside turn_end and agent_end), or a streamed tool-call delta.
+const piToolMessage = (v: unknown): boolean => {
+  const m = obj(v);
+  return m.role === "tool" || m.role === "toolResult" || m.stopReason === "toolUse"
+    || (Array.isArray(m.content) && m.content.some((c) => ["toolCall", "tool_use"].includes(String(obj(c).type))));
+};
+const piTool = (e: Json): boolean => typeof e.type === "string" && (e.type.startsWith("tool_execution_")
+  || piToolMessage(e.message) || (Array.isArray(e.messages) && e.messages.some(piToolMessage))
+  || (Array.isArray(e.toolResults) && e.toolResults.length > 0) || /^tool_?call/i.test(String(obj(e.assistantMessageEvent).type)));
+
 // The last assistant message is the answer; pi exits 0 on a model error.
 const piState = (): State => {
   const p: Parsed = { completed: false, error: null, final: "", answer: "", denied: [], usage: null, plainTail: "" };
-  let newSession = false;
+  let [newSession, toolSeen] = [false, false];
   return {
     event: (e) => {
+      toolSeen ||= piTool(e);
       if (e.type === "session") p.sessionId ??= str(e.id);
       if (e.type === "agent_end") p.completed = true;
       // from pi-projects src/agents.ts@0a24555: a refused rpc prompt (no model, no login) never reaches agent_end.
@@ -152,7 +165,7 @@ const piState = (): State => {
     },
     // Only a stderr warning, coloured when forced; printed on a first run too, so decide() reads it only on resume.
     plain: (l) => void (newSession ||= /^[^{]*Warning: No project session found with id /.test(l)),
-    parsed: () => ({ ...p, answer: p.final, newSession }),
+    parsed: () => ({ ...p, answer: p.final, newSession, toolSeen }),
   };
 };
 
@@ -183,11 +196,16 @@ const claudeLive: StdinLive = {
 const claudeState = (): State => {
   const usage: Usage = { input: 0, output: 0, cost: null };
   const [texts, errors, denied] = [[] as string[], [] as string[], new Set<string>()];
-  let [results, schemaFailed] = [0, false];
+  let [results, schemaFailed, toolSeen] = [0, false, false];
   let [sessionId, structured]: [string | undefined, unknown] = [undefined, undefined];
   return {
     event: (e) => {
       sessionId ??= str(e.session_id);
+      // from pi-tick extensions/tick/bin/agents/claude.mjs@46cda19
+      const content = e.type === "assistant" ? obj(e.message).content : undefined;
+      for (const c of (Array.isArray(content) ? content : []).map(obj)) {
+        if (c.type === "tool_use") toolSeen = true;
+      }
       if (e.type !== "result") return;
       results++;
       const u = obj(e.usage);
@@ -203,7 +221,9 @@ const claudeState = (): State => {
         const why = [e.result, ...(Array.isArray(e.errors) ? e.errors : [])].filter(Boolean).join("; ");
         errors.push(sub ? `${sub}: ${why}`.trim() : why || "is_error");
       }
-      for (const d of Array.isArray(e.permission_denials) ? e.permission_denials : []) denied.add(String(obj(d).tool_name));
+      const denials = Array.isArray(e.permission_denials) ? e.permission_denials : [];
+      for (const d of denials) denied.add(String(obj(d).tool_name));
+      toolSeen ||= denials.length > 0;
       const text = String(e.result ?? "");
       if (text) texts.push(text);
       // A follow-up result has no structured_output.
@@ -213,7 +233,7 @@ const claudeState = (): State => {
     parsed: () => ({
       completed: results > 0, error: errors.length ? errors.join("; ") : null,
       final: texts.join("\n\n"), answer: texts.at(-1) ?? "",
-      structured, schemaFailed, sessionId, denied: [...denied], usage: results ? usage : null, plainTail: "",
+      structured, schemaFailed, sessionId, denied: [...denied], usage: results ? usage : null, plainTail: "", toolSeen,
     }),
   };
 };
@@ -273,7 +293,7 @@ const codex: Adapter = {
 const agyState = (): State => {
   const p: Parsed = { completed: false, error: null, final: "", answer: "", denied: [], usage: null, plainTail: "" };
   const rpc: Json[] = [];
-  let step: unknown;
+  let [step, toolSeen]: [unknown, boolean] = [undefined, false];
   return {
     event: (e) => {
       if (e.jsonrpc === "2.0") return void rpc.push(e);
@@ -281,6 +301,8 @@ const agyState = (): State => {
       const r = obj(e.result);
       // init comes first, so a killed run still has its id; an early error's result has "".
       p.sessionId = str(e.conversation_id) ?? str(r.conversation_id) ?? p.sessionId;
+      // from pi-tick extensions/tick/bin/agents/agy.mjs@46cda19
+      toolSeen ||= s.step_type === "tool";
       if (s.step_type === "agent_response") {
         // The text streams as deltas per step; it is the answer of a run killed before its result.
         if (typeof s.text_delta === "string") [p.final, step] = [step === s.step_index ? p.final + s.text_delta : s.text_delta, s.step_index];
@@ -294,7 +316,7 @@ const agyState = (): State => {
         p.error = r.status === "SUCCESS" ? null : String(r.error || r.status || "agy error");
       }
     },
-    parsed: () => (rpc.length ? parseAcp(rpc, "") : { ...p, answer: p.final }),
+    parsed: () => (rpc.length ? parseAcp(rpc, "") : { ...p, answer: p.final, toolSeen }),
   };
 };
 

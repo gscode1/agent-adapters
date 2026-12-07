@@ -7,5 +7,6 @@
   "usage": null,
   "plainTail": "Warning: No project session found with id '3df74a65-ca77-46ca-9aa6-2f12e46d333a'; creating a new session with that id. | Error: Model \"nonexistent-9\" not found. Use --list-models to see available models.",
   "newSession": true,
+  "toolSeen": false,
   "tornLine": false
 }

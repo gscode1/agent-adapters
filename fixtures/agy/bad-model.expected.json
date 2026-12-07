@@ -6,5 +6,6 @@
   "denied": [],
   "usage": null,
   "plainTail": "Available models: | Gemini 4 Hydrogen (High) | Gemini 4 Hydrogen (XHigh) | Gemini 4 Hydrogen (Medium) | Gemini 4 Hydrogen (Low)",
+  "toolSeen": false,
   "tornLine": false
 }
