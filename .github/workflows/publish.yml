@@ -28,8 +28,16 @@ jobs:
         run: |
           awk -v v="${GITHUB_REF_NAME#v}" '/^## /{if(f)exit; if(index($0,"## " v " ")==1)f=1; next} f' CHANGELOG.md > notes.md
           test -s notes.md
-      # prepack builds dist/.
-      - run: npm publish --access public --provenance
+      # prepack builds dist/. A version already on npm (0.1.0 was published by hand, or a re-run after a
+      # failed release step) is skipped, so the release step still runs.
+      - name: Publish
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if npm view "@gscode1/agent-adapters@$v" version >/dev/null 2>&1; then
+            echo "$v is already on npm"
+          else
+            npm publish --access public --provenance
+          fi
       # Tolerates an existing release, as pi-projects does.
       - name: Create GitHub release
         env:
