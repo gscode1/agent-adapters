@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 // By hand only, never in CI: runs a real agent CLI in a temp dir through the built dist/ (npm run build first).
-// Cases: first call, resume, bad model, resume of a missing session, kill mid-run, a refused tool. Live (pi,
-// claude): start, one mid-turn message, settle. ACP (agy): start and steer, load, load of a missing session, and
-// the deny probe (does `agy acp` take --settings; if so, does a deny block an MCP call; agy #1966).
+// Cases: first call, resume, bad model, resume of a missing session, kill mid-run, a refused tool. noSession (pi,
+// claude): a run that saves no session. Live (pi, claude): start, one mid-turn message, settle; pi: a prompt
+// template as the first rpc prompt (steer). agy: a "/" prompt on stream-json stdin with and without
+// --disable-slash-commands. ACP (agy): start and steer, load, load of a missing session, and the deny probe (does
+// `agy acp` take --settings; if so, does a deny block an MCP call; agy #1966). agy's conversations are deleted at
+// the end.
 //   node scripts/smoke.mjs <agent> [--model m] [--only <case>] [--record]
 // --record writes fixtures/<agent>/smoke-<case>.jsonl (live: live-steer.jsonl; scrubbed) and its versions.json
 // entry; then run UPDATE_EXPECTED=1 npm test and review every expected diff before committing.
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { acp, agents, decide } from "../dist/index.js";
-import { agentEnv, killTree } from "../dist/proc.js";
+import { agentEnv, claudeSessionExists, cleanAgyConversation, killTree } from "../dist/proc.js";
 
 const { values: v, positionals } = parseArgs({ allowPositionals: true, options: { model: { type: "string" }, only: { type: "string" }, record: { type: "boolean" } } });
 const agent = positionals[0];
@@ -142,6 +145,37 @@ if (want("missing-session")) results["missing-session"] = await run({ sessionId:
 if (want("killed")) results.killed = await run({ sessionId: id(), resume: false, prompt: `Run this shell command in the foreground and wait for it: ${SLEEP}`, args: POLICY.edit }, 25_000);
 if (want("denied")) results.denied = await run({ sessionId: id(), resume: false, prompt: "Run the shell command `touch made-by-shell.txt`, then say whether it worked.", args: POLICY.deny, env: POLICY.denyEnv });
 if (want("live") && agents[agent].live?.kind === "stdin") results.live = await liveRun({ sessionId: randomUUID(), resume: false, prompt: LONG, args: POLICY.edit });
+if (want("no-session") && (agent === "pi" || agent === "claude")) {
+  const r = (results["no-session"] = await run({ sessionId: "", resume: false, noSession: true, prompt: "Reply with the single word pong.", args: POLICY.edit }));
+  // pi keeps sessions per cwd under its agent dir; the folder name holds the temp dir's name.
+  const piDir = join(process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent"), "sessions");
+  const saved = agent === "claude" ? claudeSessionExists(r.parsed.sessionId ?? "-")
+    : existsSync(piDir) && readdirSync(piDir).some((d) => d.includes(dir.split("/").pop()));
+  console.log(`no-session: session saved: ${saved}`);
+}
+if (agent === "pi" && want("live-template")) {
+  // A template from the temp dir, so nothing is written to the operator's ~/.pi/agent/prompts.
+  writeFileSync(join(dir, "smoke-echo.md"), "Reply with the single word TEMPLATE-RAN.\n");
+  const args = [...POLICY.edit.filter((a) => a !== "--no-prompt-templates"), "--prompt-template", join(dir, "smoke-echo.md")];
+  let taken;
+  results["live-template"] = await run({ sessionId: "", resume: false, noSession: true, live: true, prompt: "/smoke-echo", args }, 240_000, {
+    event: (e, child) => {
+      taken ??= agents.pi.live.read(e) ?? undefined;
+      if (agents.pi.live.settled(e)) child.stdin.end();
+    },
+  });
+  console.log(`live-template: pi took ${JSON.stringify(taken)}`);
+}
+if (agent === "agy" && want("slash")) {
+  // A workspace skill: expanded, the model answers from its text at once; not expanded, it sees "/smoke-echo" as
+  // typed and may read the skill file itself (tool=true).
+  mkdirSync(join(dir, ".agents", "skills", "smoke-echo"), { recursive: true });
+  writeFileSync(join(dir, ".agents", "skills", "smoke-echo", "SKILL.md"),
+    "---\nname: smoke-echo\ndescription: Only when invoked as /smoke-echo.\n---\nReply with the single word SKILL-RAN.\n");
+  const prompt = "/smoke-echo If you can read this sentence, reply with the single word LITERAL.";
+  results.slash = await run({ sessionId: "", resume: false, prompt, args: POLICY.edit });
+  results["slash-on"] = await run({ sessionId: "", resume: false, prompt, args: POLICY.edit.filter((a) => a !== "--disable-slash-commands") });
+}
 if (agent === "agy" && (want("acp-steer") || want("acp-load"))) {
   let steered;
   const steer = new Promise((r) => (steered = r));
@@ -165,10 +199,13 @@ if (agent === "agy" && want("acp-deny")) {
   console.log(`acp-deny: ${refused ? `agy acp refused --settings (exit ${r.end.code}): ${r.parsed.plainTail.slice(0, 120)}` : `--settings taken; tool calls: ${tools.join(", ") || "none"}; answer=${JSON.stringify(r.parsed.answer.slice(0, 200))}`}`);
 }
 if (v.only === "resume") delete results.ok;
+if (agent === "agy") {
+  for (const r of Object.values(results)) if (r.parsed.sessionId) console.log(`clean ${r.parsed.sessionId}: ${await cleanAgyConversation(r.parsed.sessionId) ?? "deleted"}`);
+}
 
 for (const [name, r] of Object.entries(results)) {
   const p = r.parsed;
-  console.log(`${name}: ${r.kind} (exit ${r.end.code ?? r.end.signal}) completed=${p.completed} error=${JSON.stringify(p.error)} answer=${JSON.stringify(p.answer.slice(0, 80))} session=${p.sessionId ?? "-"} usage=${JSON.stringify(p.usage)} denied=${p.denied} tail=${JSON.stringify(p.plainTail)}`);
+  console.log(`${name}: ${r.kind} (exit ${r.end.code ?? r.end.signal}) completed=${p.completed} error=${JSON.stringify(p.error)} answer=${JSON.stringify(p.answer.slice(0, 80))} session=${p.sessionId ?? "-"} usage=${JSON.stringify(p.usage)} denied=${p.denied} tool=${p.toolSeen} tail=${JSON.stringify(p.plainTail)}`);
 }
 
 if (v.record) {

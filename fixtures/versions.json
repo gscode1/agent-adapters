@@ -251,6 +251,13 @@
       "source": "scripts/smoke.mjs"
     }
   },
+  "claude/smoke-no-session.jsonl": {
+    "recorded": {
+      "version": "2.1.339",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
   "claude/smoke-ok.jsonl": {
     "recorded": {
       "version": "2.1.339",
@@ -557,6 +564,13 @@
     }
   },
   "pi/smoke-missing-session.jsonl": {
+    "recorded": {
+      "version": "1.8.0",
+      "date": "2026-12-07",
+      "source": "scripts/smoke.mjs"
+    }
+  },
+  "pi/smoke-no-session.jsonl": {
     "recorded": {
       "version": "1.8.0",
       "date": "2026-12-07",
