@@ -1,5 +1,15 @@
-// CI's Node 20 job: the built dist/ imports on the oldest supported Node, without type stripping.
-import { readdirSync } from "node:fs";
-await import("../dist/index.js");
-const fixtures = readdirSync(new URL("../fixtures/", import.meta.url), { recursive: true }).filter((f) => f.endsWith(".jsonl"));
-console.log(`dist-check ok on node ${process.version}: ${fixtures.length} fixtures`);
+// CI's Node 20 job: the built dist/ imports on the oldest supported Node, without type stripping, and parses the
+// whole corpus to the expected results. Run from a packed and installed copy too (scripts/pack-check.sh).
+import { deepStrictEqual } from "node:assert";
+import { readdirSync, readFileSync } from "node:fs";
+const pkg = process.argv[2] ?? "../dist/index.js";
+const { agents, decide } = await import(pkg);
+const proc = await import(pkg.replace(/index\.js$/, "proc.js").replace(/agent-adapters$/, "agent-adapters/proc"));
+if (typeof decide !== "function" || typeof proc.agentEnv !== "function" || typeof proc.killTree !== "function") throw new Error("missing exports");
+const root = new URL("../fixtures/", import.meta.url);
+const fixtures = readdirSync(root, { recursive: true }).filter((f) => f.endsWith(".jsonl"));
+for (const f of fixtures) {
+  const got = JSON.parse(JSON.stringify(agents[f.split("/")[0]].parse(readFileSync(new URL(f, root), "utf8"))));
+  deepStrictEqual(got, JSON.parse(readFileSync(new URL(f.replace(/\.jsonl$/, ".expected.json"), root), "utf8")), f);
+}
+console.log(`dist-check ok on node ${process.version}: ${fixtures.length} fixtures from ${pkg}`);
