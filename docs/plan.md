@@ -14,20 +14,23 @@ adapter code. If the project stops, the corpus and contract remain useful on the
 ## Phase 0: repo, toolchain, corpus
 
 - [x] Repo with `AGENTS.md`, `docs/design.md`, `docs/plan.md`, `docs/agents.md`.
-- [ ] `package.json` (`@gscode1/agent-adapters`, `0.0.0`, `"type": "module"`, `engines >= 20.6`,
+- [x] `package.json` (`@gscode1/agent-adapters`, `0.0.0`, `"type": "module"`, `engines >= 20.6`,
   `exports` for `.` and `./proc`, `files: ["dist/", ...]`, `publishConfig.access: public`, exact
   dev deps: `typescript` 7.0.2, `@types/node`). Copy the script names from pi-projects
   (`build`, `typecheck`, `test`, `check`, `prepack`).
-- [ ] `tsconfig.json` from pi-projects (strict, `noUncheckedIndexedAccess`, `erasableSyntaxOnly`,
+- [x] `tsconfig.json` from pi-projects (strict, `noUncheckedIndexedAccess`, `erasableSyntaxOnly`,
   `verbatimModuleSyntax`, `rewriteRelativeImportExtensions`) but `target: es2022`, `declaration: true`;
   `test/tsconfig.json` for the tests.
-- [ ] CI from pi-projects' `.github/workflows/ci.yml` (changes job, Linux + macOS matrix, one `check`
+- [x] CI from pi-projects' `.github/workflows/ci.yml` (changes job, Linux + macOS matrix, one `check`
   job to require) plus a Node 20 job: build, then a plain `.mjs` imports `dist/` and parses the corpus.
-- [ ] Corpus: copy potok's 28 recorded streams (`potok/test/fixtures/*.jsonl` at `df369e7`) into
+- [x] Corpus: copy potok's 28 recorded streams (`potok/test/fixtures/*.jsonl` at `df369e7`) into
   `fixtures/<agent>/`, add pi-projects' 15 (`pi-projects/test/fixtures/` at `0a24555`) where they are
   not duplicates, mark each `recorded` (CLI version, date) or `synthetic` in `fixtures/versions.json`.
   pi-projects' `agy-ok.jsonl` is synthetic. pi-tick's fixtures join in phase 4.
-- [ ] A test that loads every fixture and `versions.json` and checks each fixture is listed.
+  Done: 38 fixtures. Skipped as duplicates: pi-projects' three pi streams (identical to potok's),
+  `agy-killed` and `agy-error` (synthetic, covered by potok's recorded `killed` and `missing-conv`).
+  pi-projects' `codex-error` is synthetic too. Scrubbed: home paths and a temp cwd in claude init events.
+- [x] A test that loads every fixture and `versions.json` and checks each fixture is listed.
 - Exit: CI green on `main`.
 
 ## Phase 1: package v0.1 (serves potok)
