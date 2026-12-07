@@ -6,8 +6,9 @@ changes a fact, re-record with `scripts/smoke.mjs --record` and update this page
 
 Sources: potok `src/agents.ts`, `docs/design.md` (`df369e7`); pi-projects `src/agents.ts`,
 `docs/design.md`, `docs/midturn-pp-send.md` (`0a24555`); pi-tick `extensions/tick/bin/agents/*.mjs`.
-Marked **M** = mechanics (package), **P** = policy (caller), **D** = to decide in phase 1
-reconciliation (`docs/plan.md`).
+Marked **M** = mechanics (package), **P** = policy (caller), **R** = a difference between the consumers'
+parsers, decided in the phase 1 reconciliation (2026-12-07); the corpus and `test/parse.test.ts` hold each
+decision.
 
 ## Common
 
@@ -32,6 +33,8 @@ reconciliation (`docs/plan.md`).
   session tree. Callers must hold one run per session.
 - **M** SIGKILL mid-stream leaves valid session files (the partial reply is lost). A torn last JSON line
   is skipped by the parser.
+- **R** `usage` is null when the stream reports no usage (potok returned zeros for pi, agy and opencode);
+  `cost` is null unless the stream has a cost field, and a reported 0 stays 0.
 
 ## pi (1.8.0)
 
@@ -44,7 +47,10 @@ reconciliation (`docs/plan.md`).
   tolerant of colour codes.
 - **M** Parse: answer = last assistant `message_end` text; `completed` = `agent_end`; usage = sum of
   all `message_end` usage: input + cacheRead + cacheWrite, output, `cost.total`. stopReason `error` or
-  `aborted` is an error; `length` = "response truncated". pi exits 0 on a model error.
+  `aborted` is an error; `length` = "response truncated". pi exits 0 on a model error. `sessionId` from
+  the `session` event.
+- **R** The rpc refusal (`response` to `prompt` with `success:false`) is a finished run with its error,
+  and the `newSession` warning matches per line, colour codes allowed (both from pi-projects).
 - **M** rpc (live, 0.2): `--mode rpc`; stdin lines `{"type":"prompt","message":…,"streamingBehavior":"steer"}`
   for the prompt and each delivery (a plain prompt while busy is refused; a refused prompt is a
   `response` with `success:false`: completed + error). Read = user `message_end`; settled =
@@ -81,8 +87,10 @@ reconciliation (`docs/plan.md`).
   `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`. Path-scoped `Write(./**)` confines writes only when user settings
   are dropped.
 - claude's Bash refuses a plain `sleep`; real kill tests use a Python sleep.
-- **D** Error text format differs between potok and pi-projects; pi-tick's denials carry the command,
-  `Parsed.denied` has names only.
+- **R** Error text: `<subtype>: <result; errors>` when `subtype` is not `success`, else the result
+  text, else `is_error` (potok; pi-projects prefixed `success:` to an unknown-model error). `denied` holds
+  tool names only and is not appended to `final` (pi-projects did); pi-tick's denials carry the command,
+  a question for 0.3.
 
 ## codex (0.174.0)
 
@@ -97,6 +105,9 @@ reconciliation (`docs/plan.md`).
   reasoning, no cost; it is **cumulative over the session** (a resumed turn includes earlier turns):
   `caps.usageScope: "session"`.
 - **M** Unknown session on resume: only stderr `Error:` and exit 1 → `no_final_event` with `plainTail`.
+- **R** The session total is taken from memory of 0.174.0, not re-checked in phase 1: the smoke resume case
+  shows it (if confirmed, potok double-counts a codex re-ask, `potok/src/agent.ts:262-263`). A
+  `turn.failed` without a message keeps the earlier `error` text (pi-projects).
 - **P** `--ignore-user-config` (drops config.toml, MCP servers, model_provider and project trust; keeps
   login), `--skip-git-repo-check`, `--disable hooks|plugins|apps|shell_tool|unified_exec`,
   `--dangerously-bypass-approvals-and-sandbox` (workspace-write blocks a worktree's `.git` and the
@@ -117,8 +128,9 @@ reconciliation (`docs/plan.md`).
   run's `step_update` `agent_response` steps with state DONE; `output_tokens` already includes
   `thinking_tokens` (recorded: input 13287 + output 97 = total 13384, thinking 50). No cost. agy prints
   `status: ERROR` also when killed by SIGTERM (the caller's stop label wins in `decide`).
-- **D** Error rule: potok fails any status but `SUCCESS`, pi-projects only `ERROR`. Killed run: potok
-  `final` = "", pi-projects and pi-tick keep the streamed text.
+- **R** Error: any status but `SUCCESS` (potok and pi-tick; pi-projects only `ERROR`). Killed run: `final`
+  = the streamed `text_delta`s of the last `agent_response` step (pi-projects and pi-tick; potok reads
+  `final` only on success). Output tokens: potok's, without adding `thinking_tokens`.
 - **M** Every run saves a conversation. `agy conversations clean --yes <id>` deletes it; **without an id
   it deletes all conversations**, so validate the id first (pi-tick's guard; 0.3).
 - **P** `--dangerously-skip-permissions` (`--mode accept-edits` is no restriction: agy still reports
@@ -143,7 +155,9 @@ reconciliation (`docs/plan.md`).
   `error` event; final = text of the last message (concatenated per messageID); usage = sum of
   `step_finish` tokens (input + cache read/write, output + reasoning) and cost. `caps.cleanExit`: a
   killed run can contain a `stop` step, so success also needs exit 0.
-- **D** `length` finish: error in potok, success in pi-projects.
+- **R** `length` finish: error "response truncated" (potok, as pi; pi-projects took it as success). A last
+  `step_finish` with `tool-calls` is not the end; any other reason but `stop` is an error.
+  `caps.cleanExit` as potok: pi-projects did not require exit 0.
 - **P** `--auto`, `--archived`, `OPENCODE_CONFIG_DIR` (an empty dir drops plugins and MCP; opencode
   mkdirs it, and `/var/empty` does not exist on Debian/Ubuntu), `OPENCODE_CONFIG_CONTENT`,
   `OPENCODE_PERMISSION`.

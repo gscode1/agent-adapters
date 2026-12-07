@@ -35,17 +35,17 @@ adapter code. If the project stops, the corpus and contract remain useful on the
 
 ## Phase 1: package v0.1 (serves potok)
 
-- [ ] Seed: copy potok `src/agents.ts`, `src/proc.ts` and `decide`/`plainTail` from `src/agent.ts` at
+- [x] Seed: copy potok `src/agents.ts`, `src/proc.ts` and `decide`/`plainTail` from `src/agent.ts` at
   `df369e7`, marked `// from potok <file>@df369e7`. Do not copy `render`, `withSchema`, the `Tools`
   presets, `NO_READ`, the re-ask or `run()`.
-- [ ] Change to the contract of design.md §4: `command()` (argv + env + stdin), policy lifted out into
+- [x] Change to the contract of design.md §4: `command()` (argv + env + stdin), policy lifted out into
   `args`/`env`, `Usage` with nullable cost, `Caps`, `plainTail` in `Parsed`, `denied` always an array,
   `decide` returning a kind with the §4 precedence. Parsers match per line (pi's `newSession` check
   becomes a per-line regex tolerant of colour codes, from pi-projects `src/agents.ts:155`).
-- [ ] `--fork` on an opencode resume is mechanics (potok passes it in `args` today).
-- [ ] Remove the four `OPENCODE_CONFIG*`/`OPENCODE_PERMISSION` names from `agentEnv` (design §8 item 11).
-- [ ] Expected `Parsed` for every recorded fixture; the contract tests of design.md §7.
-- [ ] Parser reconciliation: run every pi-projects fixture (and read pi-tick's parsers) against the
+- [x] `--fork` on an opencode resume is mechanics (potok passes it in `args` today).
+- [x] Remove the four `OPENCODE_CONFIG*`/`OPENCODE_PERMISSION` names from `agentEnv` (design §8 item 11).
+- [x] Expected `Parsed` for every recorded fixture; the contract tests of design.md §7.
+- [x] Parser reconciliation: run every pi-projects fixture (and read pi-tick's parsers) against the
   seeded parsers and decide each difference in `docs/agents.md`. Known:
   - agy output tokens: potok is right; pi-projects and pi-tick add `thinking_tokens` twice.
   - agy error: potok fails any status but `SUCCESS`; pi-projects only `ERROR`.
@@ -56,10 +56,11 @@ adapter code. If the project stops, the corpus and contract remain useful on the
   - claude error text format differs (potok `src/agents.ts:151-153` vs pi-projects `:200`).
   - codex: confirm `turn.completed.usage` is a session total (memory says yes for 0.174.0); if so
     potok double-counts a codex re-ask (`potok/src/agent.ts:262-263`).
-- [ ] Minimal fake agent for the package's own tests (replay, argv/stdin/env capture, exit code,
+  Decided 2026-12-07: the **R** lines of `docs/agents.md`. The codex session total waits for the smoke run.
+- [x] Minimal fake agent for the package's own tests (replay, argv/stdin/env capture, exit code,
   ignore-TERM, grandchild in its own group).
-- [ ] `scripts/smoke.mjs` and one smoke run per agent on current CLIs, recorded in `versions.json`.
-- [ ] `npm pack`, install the tarball in a clean temp prefix, import from a plain `.mjs` on Node 20.
+- [ ] `scripts/smoke.mjs` (done) and one smoke run per agent on current CLIs, recorded in `versions.json`.
+- [x] `npm pack`, install the tarball in a clean temp prefix, import from a plain `.mjs` on Node 20.
 - [ ] Publish `0.1.0` (ask the operator first).
 - Exit: check green; reconciliation decided in writing; smoke run of all five agents; `0.1.0` on npm.
   No consumer has changed.
