@@ -1,0 +1,14 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "The command printed: SLEPT.  \nBANANA",
+  "answer": "The command printed: SLEPT.  \nBANANA",
+  "denied": [],
+  "usage": {
+    "input": 3359,
+    "output": 215,
+    "cost": 0.0006888
+  },
+  "plainTail": "Warning: No project session found with id '8c6369d0-b1ae-41b3-a310-4756b2457dd6'; creating a new session with that id.",
+  "newSession": true
+}
