@@ -91,3 +91,12 @@ test("codex and opencode have no live mode", () => {
   assert.throws(() => agents.codex.command({ ...first, live: true }), /codex has no live mode/);
   assert.throws(() => agents.opencode.command({ ...first, live: true }), /opencode has no live mode/);
 });
+
+test("pi and claude live: the prompt is the first stdin line, unprotected", () => {
+  const pi = agents.pi.command({ ...full, live: true });
+  assert.deepEqual([pi.bin, pi.args, pi.stdin], ["pi", ["--mode", "rpc", "--policy", "p", "--model", "M", "--session-id", "S"],
+    '{"type":"prompt","message":"/go","streamingBehavior":"steer"}\n']);
+  const claude = agents.claude.command({ ...full, live: true });
+  assert.deepEqual(claude.args.slice(-5), ["--resume", "S", "--input-format", "stream-json", "--replay-user-messages"]);
+  assert.equal(claude.stdin, '{"type":"user","message":{"role":"user","content":"/go"}}\n');
+});

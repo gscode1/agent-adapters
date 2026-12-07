@@ -96,11 +96,29 @@ const cmd = (bin: string, args: string[], o: CallOptions, stdin: string, env: Re
   bin, args, env: { ...env, ...o.env }, stdin,
 });
 
+// from pi-projects src/agents.ts@ec6494a: steer, as a plain prompt while pi works is refused, and steer alone is
+// lost once it settled. pi reads it after the current tool batch, also after a final answer.
+const piLive: StdinLive = {
+  kind: "stdin",
+  line: (text) => JSON.stringify({ type: "prompt", message: text, streamingBehavior: "steer" }),
+  read: (e) => {
+    const m = obj(e.message);
+    if (e.type !== "message_end" || m.role !== "user") return null;
+    if (typeof m.content === "string") return m.content;
+    return (Array.isArray(m.content) ? m.content : []).map(obj).filter((c) => c.type === "text").map((c) => String(c.text)).join("");
+  },
+  settled: (e) => e.type === "agent_settled" || (e.type === "response" && e.command === "prompt" && e.success === false),
+};
+
 const pi: Adapter = {
   caps: { usageScope: "run", schemaFlag: false, cleanExit: false },
-  // --session-id creates a missing session, per cwd. pi reads a piped stdin as the prompt.
-  command: (o) => cmd("pi", ["-p", "--mode", "json", ...(o.args ?? []), ...(o.model ? ["--model", o.model] : []),
-    ...(o.thinking ? ["--thinking", o.thinking] : []), "--session-id", o.sessionId], o, protect(o.prompt)),
+  // --session-id creates a missing session, per cwd. pi reads a piped stdin as the prompt, except in rpc mode.
+  command: (o) => cmd("pi", [
+    ...(o.live ? ["--mode", "rpc"] : ["-p", "--mode", "json"]), ...(o.args ?? []),
+    ...(o.model ? ["--model", o.model] : []),
+    ...(o.thinking ? ["--thinking", o.thinking] : []),
+    "--session-id", o.sessionId,
+  ], o, o.live ? `${piLive.line(o.prompt)}\n` : protect(o.prompt)),
   // The last assistant message is the answer; pi exits 0 on a model error.
   parse: (out) => {
     const { events, plain } = scan(out);
@@ -129,6 +147,16 @@ const pi: Adapter = {
     p.newSession = plain.some((l) => /^[^{]*Warning: No project session found with id /.test(l));
     return p;
   },
+  live: piLive,
+};
+
+// from pi-projects src/agents.ts@ec6494a: read after the current tool result; a line after `result` starts
+// another model turn.
+const claudeLive: StdinLive = {
+  kind: "stdin",
+  line: (text) => JSON.stringify({ type: "user", message: { role: "user", content: text } }),
+  read: (e) => (e.type === "user" && typeof obj(e.message).content === "string" ? String(obj(e.message).content) : null),
+  settled: (e) => e.type === "result",
 };
 
 const claude: Adapter = {
@@ -140,7 +168,8 @@ const claude: Adapter = {
     ...(o.thinking ? ["--effort", o.thinking] : []),
     ...(o.schema ? ["--json-schema", o.schema] : []),
     o.resume ? "--resume" : "--session-id", o.sessionId,
-  ], o, protect(o.prompt)),
+    ...(o.live ? ["--input-format", "stream-json", "--replay-user-messages"] : []),
+  ], o, o.live ? `${claudeLive.line(o.prompt)}\n` : protect(o.prompt)),
   // A background task adds a later `result` line; the last one can be a short follow-up, so all result texts are
   // kept. `is_error` decides, not `subtype`: an unknown model ends with subtype "success" and is_error true.
   parse: (out) => {
@@ -176,6 +205,7 @@ const claude: Adapter = {
       denied: [...denied], usage: results.length ? usage : null, plainTail: tail(plain),
     };
   },
+  live: claudeLive,
 };
 
 const codex: Adapter = {
