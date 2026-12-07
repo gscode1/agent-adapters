@@ -1,0 +1,14 @@
+{
+  "completed": false,
+  "error": null,
+  "final": "Started. Background job `sh_2522bbd33001Jx15RH6Be6bbko` (PID 45484) is running `sleep 51337`.",
+  "answer": "Started. Background job `sh_2522bbd33001Jx15RH6Be6bbko` (PID 45484) is running `sleep 51337`.",
+  "denied": [],
+  "usage": {
+    "input": 19771,
+    "output": 94,
+    "cost": 0.000180834
+  },
+  "plainTail": "",
+  "sessionId": "ses_dadd448c5ffeFjFZ0h3XO7b5Ro"
+}

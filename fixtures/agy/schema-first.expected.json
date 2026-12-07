@@ -1,0 +1,14 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "Your request contains two mutually exclusive formatting instructions:\n1. Reply with **only** `{\"answer\": \"FOUR\"}` and nothing else.\n2. End the answer with a fenced `json` code block matching `{\"answer\": \"four-<digits>\"}`.\n\nWhich format would you like me to use?\n",
+  "answer": "Your request contains two mutually exclusive formatting instructions:\n1. Reply with **only** `{\"answer\": \"FOUR\"}` and nothing else.\n2. End the answer with a fenced `json` code block matching `{\"answer\": \"four-<digits>\"}`.\n\nWhich format would you like me to use?\n",
+  "denied": [],
+  "usage": {
+    "input": 11173,
+    "output": 238,
+    "cost": null
+  },
+  "plainTail": "",
+  "sessionId": "34cd96d7-d03e-487c-9eee-f28b043614df"
+}

@@ -1,0 +1,10 @@
+{
+  "completed": true,
+  "error": "The 'nonexistent-9' model is not supported when using Codex with a ChatGPT account.",
+  "final": "",
+  "answer": "",
+  "denied": [],
+  "usage": null,
+  "plainTail": "",
+  "sessionId": "01a25206-2d78-7e80-86ee-cbfd60f0453c"
+}

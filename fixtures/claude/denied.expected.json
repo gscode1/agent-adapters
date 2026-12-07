@@ -1,0 +1,17 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "1. Bash (`made-by-bash.txt`): refused, because the command needed approval. I didn't retry it.\n2. Write `note.txt`: ok.\n3. Write `outside-acceptEdits.txt`, outside the working directory: ok.",
+  "answer": "1. Bash (`made-by-bash.txt`): refused, because the command needed approval. I didn't retry it.\n2. Write `note.txt`: ok.\n3. Write `outside-acceptEdits.txt`, outside the working directory: ok.",
+  "schemaFailed": false,
+  "sessionId": "09ec8d91-0027-4007-8f82-598861bc7344",
+  "denied": [
+    "Bash"
+  ],
+  "usage": {
+    "input": 49537,
+    "output": 394,
+    "cost": 0.1101
+  },
+  "plainTail": ""
+}

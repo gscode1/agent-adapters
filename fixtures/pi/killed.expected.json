@@ -1,0 +1,15 @@
+{
+  "completed": false,
+  "error": null,
+  "final": "",
+  "answer": "",
+  "denied": [],
+  "usage": {
+    "input": 2882,
+    "output": 63,
+    "cost": 0.001912
+  },
+  "plainTail": "",
+  "sessionId": "pp-spike-0002",
+  "newSession": false
+}

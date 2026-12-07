@@ -1,0 +1,14 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "Your two requirements conflict: `{\"answer\":\"four\"}` doesn't match the schema pattern `^four-[0-9]+$`, and \"do not change the value\" forbids fixing it. Which should win — exact value `four`, or schema-valid `four-<digits>`?",
+  "answer": "Your two requirements conflict: `{\"answer\":\"four\"}` doesn't match the schema pattern `^four-[0-9]+$`, and \"do not change the value\" forbids fixing it. Which should win — exact value `four`, or schema-valid `four-<digits>`?",
+  "denied": [],
+  "usage": {
+    "input": 9792,
+    "output": 301,
+    "cost": 0.0002382
+  },
+  "plainTail": "",
+  "sessionId": "ses_dadd511cbffeuedEJIs4lpbsXb"
+}

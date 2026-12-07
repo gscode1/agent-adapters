@@ -1,0 +1,15 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "HERON-4",
+  "answer": "HERON-4",
+  "schemaFailed": false,
+  "sessionId": "fd6be283-ad15-4609-b4ff-b710d89deb22",
+  "denied": [],
+  "usage": {
+    "input": 24478,
+    "output": 7,
+    "cost": 0.08370599999999999
+  },
+  "plainTail": ""
+}

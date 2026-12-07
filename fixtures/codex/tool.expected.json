@@ -1,0 +1,14 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "done",
+  "answer": "done",
+  "denied": [],
+  "usage": {
+    "input": 28776,
+    "output": 48,
+    "cost": null
+  },
+  "plainTail": "",
+  "sessionId": "01a251ec-a795-7fc1-b1a0-304a6808f68d"
+}

@@ -1,0 +1,10 @@
+{
+  "completed": true,
+  "error": "Model unavailable: deepseek/nonexistent-9",
+  "final": "",
+  "answer": "",
+  "denied": [],
+  "usage": null,
+  "plainTail": "",
+  "sessionId": "ses_dadd56f4bffeFdAMYirtYfIZER"
+}

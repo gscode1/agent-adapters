@@ -1,0 +1,15 @@
+{
+  "completed": true,
+  "error": "There's an issue with the selected model (does-not-exist-model). It may not exist or you may not have access to it. Run --model to pick a different model.",
+  "final": "There's an issue with the selected model (does-not-exist-model). It may not exist or you may not have access to it. Run --model to pick a different model.",
+  "answer": "There's an issue with the selected model (does-not-exist-model). It may not exist or you may not have access to it. Run --model to pick a different model.",
+  "schemaFailed": false,
+  "sessionId": "082782cd-e9c5-4f87-a070-857c72cf927a",
+  "denied": [],
+  "usage": {
+    "input": 0,
+    "output": 0,
+    "cost": null
+  },
+  "plainTail": ""
+}

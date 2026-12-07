@@ -1,0 +1,10 @@
+{
+  "completed": false,
+  "error": null,
+  "final": "I’ll run the exact command in the foreground and wait for it to finish.",
+  "answer": "I’ll run the exact command in the foreground and wait for it to finish.",
+  "denied": [],
+  "usage": null,
+  "plainTail": "",
+  "sessionId": "01a25209-7f4d-7800-882e-70199ee34d50"
+}

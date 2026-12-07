@@ -1,0 +1,10 @@
+{
+  "completed": true,
+  "error": "conversation \"11111111-2222-3333-4444-555555555555\" not found",
+  "final": "",
+  "answer": "",
+  "denied": [],
+  "usage": null,
+  "plainTail": "error: conversation \"11111111-2222-3333-4444-555555555555\" not found",
+  "sessionId": "11111111-2222-3333-4444-555555555555"
+}
