@@ -20,7 +20,8 @@ decision.
   Hence prompts on stdin.
 - **M** The agent may spawn commands in their own process groups (claude runs each Bash command in its
   own group). `killTree` lists every descendant's group before SIGTERM (children reparent to pid 1 once
-  the agent dies), waits a grace period, lists again, then SIGKILL.
+  the agent dies), waits a grace period, lists again, then SIGKILL. Root's own group only if root leads
+  it; else that group is the caller's, and root and its descendants in it are signalled by pid.
 - **M** Nesting markers make a nested agent misbehave (claude fails to authenticate under `CLAUDECODE`).
   `agentEnv` drops: `CLAUDECODE`, `AI_AGENT`, `AGENT`, `OPENCODE`, `OPENCODE_SESSION_ID`,
   `OPENCODE_TERMINAL`, `PI_CODING_AGENT`, `PI_SESSION_ID`, `PI_SESSION_FILE`, `CLAUDE_CODE_*`,

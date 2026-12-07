@@ -47,6 +47,35 @@ test("killTree kills an agent that ignores SIGTERM and its grandchild in another
   }
 });
 
+// The caller's group must survive an agent that was not spawned detached. A disposable detached `node -e` stands
+// in for the caller, so a regression kills it and not the test runner.
+test("killTree on an agent sharing the caller's group spares the caller", { timeout: 20_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "aa-kill-"));
+  const pids = join(dir, "pids.json");
+  const env = { ...process.env, FAKE_HANG: "1", FAKE_IGNORE_TERM: "1", FAKE_PIDS: pids };
+  const callerSrc = `require("node:child_process").spawn(process.execPath, [${JSON.stringify(fake)}], { stdio: "ignore" }); setInterval(() => {}, 1 << 30);`;
+  const caller = spawn(process.execPath, ["-e", callerSrc], { detached: true, stdio: "ignore", env });
+  try {
+    let p: { agent: number; grandchild: number } | undefined;
+    while (!p) {
+      await new Promise((r) => setTimeout(r, 50));
+      try {
+        p = JSON.parse(readFileSync(pids, "utf8")) as { agent: number; grandchild: number };
+      } catch {
+        // not written yet
+      }
+    }
+    await killTree(p.agent, 300);
+    for (let i = 0; i < 50 && (isPidAlive(p.agent) || isPidAlive(p.grandchild)); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(isPidAlive(p.agent), false);
+    assert.equal(isPidAlive(p.grandchild), false);
+    assert.equal(isPidAlive(caller.pid!), true);
+  } finally {
+    try { process.kill(-caller.pid!, "SIGKILL"); } catch { /* already gone */ }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // What a consumer's spawn loop does, in short: command(), agentEnv() under its env, stdin, parse, decide.
 test("each agent's command runs, replays, parses and decides ok", { timeout: 30_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "aa-run-"));
