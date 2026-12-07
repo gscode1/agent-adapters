@@ -1,13 +1,13 @@
-// agentEnv keep/drop lists, killTree, the pid proofs, claudeSessionExists, and a run of each agent's command() through the fake agent.
+// agentEnv keep/drop lists, killTree, the pid proofs, claudeSessionExists, cleanAgyConversation, and a run of each agent's command() through the fake agent.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agents, type AgentName } from "../src/agents.ts";
 import { decide } from "../src/outcome.ts";
-import { agentEnv, claudeSessionExists, isPidAlive, isProvenProcess, isSameProcess, killTree, processStart } from "../src/proc.ts";
+import { agentEnv, claudeSessionExists, cleanAgyConversation, isPidAlive, isProvenProcess, isSameProcess, killTree, processStart } from "../src/proc.ts";
 
 const fake = join(import.meta.dirname, "fake-agent.mjs");
 const fixtures = join(import.meta.dirname, "..", "fixtures");
@@ -95,6 +95,29 @@ test("claudeSessionExists looks under any project folder, in CLAUDE_CONFIG_DIR w
     writeFileSync(join(dir, ".claude", "projects", "-work", "S.jsonl"), "");
     assert.deepEqual([claudeSessionExists("S", dir, ""), claudeSessionExists("T", dir, "")], [true, false]);
     assert.equal(claudeSessionExists("S", join(dir, "other"), join(dir, ".claude")), true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("cleanAgyConversation runs clean with a valid id only, and never rejects", { timeout: 20_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "aa-agy-"));
+  try {
+    const bin = join(dir, "agy");
+    writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${fake}" "$@"\n`);
+    chmodSync(bin, 0o755);
+    const capture = join(dir, "capture.json");
+    const env = { ...process.env, FAKE_CAPTURE: capture };
+    const id = "0f9e2c4a-1b3d-4e5f-8a7b-6c5d4e3f2a1b";
+    assert.equal(await cleanAgyConversation(id, { bin, env }), null);
+    assert.deepEqual((JSON.parse(readFileSync(capture, "utf8")) as { argv: string[] }).argv, ["conversations", "clean", "--yes", id]);
+    rmSync(capture);
+    for (const bad of ["", "--all", "a b", "short", "../abcdefgh", "-abcdefgh", "a".repeat(200)]) {
+      assert.equal(typeof (await cleanAgyConversation(bad, { bin, env })), "string", bad);
+    }
+    assert.equal(existsSync(capture), false);
+    assert.equal(typeof (await cleanAgyConversation(id, { bin, env: { ...env, FAKE_EXIT: "1" } })), "string");
+    assert.equal(typeof (await cleanAgyConversation(id, { bin: join(dir, "missing"), env })), "string");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

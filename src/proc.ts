@@ -1,7 +1,7 @@
-// Process helpers for one agent run: the child environment, the process-tree kill, pid proofs and claude's session
-// lookup (docs/design.md §4). The package's I/O lives here, never in the adapter table.
+// Process helpers for one agent run: the child environment, the process-tree kill, pid proofs, claude's session
+// lookup and agy's conversation cleanup (docs/design.md §4). The package's I/O lives here, never in the adapter table.
 // from potok src/proc.ts@df369e7
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -131,4 +131,29 @@ export function agentEnv(base: Record<string, string | undefined> = process.env)
   const env: Record<string, string | undefined> = { ...base, GIT_TERMINAL_PROMPT: "0" };
   for (const k of Object.keys(env)) if ((NESTED.test(k) && !LOGIN.test(k)) || GIT.includes(k)) delete env[k];
   return env;
+}
+
+// from pi-tick extensions/tick/bin/agents/agy.mjs@46cda19 (isConversationId, afterRun): every agy run saves a
+// conversation. `agy conversations clean --yes` without an id deletes all of them, so anything that is not plainly
+// one id is refused before any spawn. Never rejects: null when deleted, else the reason.
+const CONVERSATION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$/;
+
+export function cleanAgyConversation(
+  id: string, o: { bin?: string; cwd?: string; env?: Record<string, string | undefined>; timeoutMs?: number } = {},
+): Promise<string | null> {
+  if (typeof id !== "string" || !CONVERSATION_ID.test(id)) return Promise.resolve(`not a conversation id: ${JSON.stringify(id)}`);
+  const timeoutMs = o.timeoutMs ?? 10_000;
+  return new Promise((resolve) => {
+    try {
+      const child = execFile(o.bin ?? "agy", ["conversations", "clean", "--yes", id], {
+        cwd: o.cwd, env: o.env ?? agentEnv(), timeout: timeoutMs, killSignal: "SIGKILL", maxBuffer: 1 << 20,
+      }, (err, _stdout, stderr) => {
+        if (!err) return resolve(null);
+        resolve(err.killed ? `timed out after ${timeoutMs}ms` : String(stderr).trim().split("\n").pop() || err.message);
+      });
+      child.stdin?.end(); // a question on stdin must not wait for the timeout
+    } catch (err) {
+      resolve((err as Error).message);
+    }
+  });
 }
