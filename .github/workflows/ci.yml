@@ -29,10 +29,8 @@ jobs:
   test:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # Linux only: macOS runners queue for minutes; macOS is checked locally (AGENTS.md, Toolchain).
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

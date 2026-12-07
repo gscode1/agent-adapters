@@ -21,7 +21,7 @@ adapter code. If the project stops, the corpus and contract remain useful on the
 - [x] `tsconfig.json` from pi-projects (strict, `noUncheckedIndexedAccess`, `erasableSyntaxOnly`,
   `verbatimModuleSyntax`, `rewriteRelativeImportExtensions`) but `target: es2022`, `declaration: true`;
   `test/tsconfig.json` for the tests.
-- [x] CI from pi-projects' `.github/workflows/ci.yml` (changes job, Linux + macOS matrix, one `check`
+- [x] CI from pi-projects' `.github/workflows/ci.yml` (changes job, Linux only since #9, one `check`
   job to require) plus a Node 20 job: build, then a plain `.mjs` imports `dist/` and parses the corpus.
 - [x] Corpus: copy potok's 28 recorded streams (`potok/test/fixtures/*.jsonl` at `df369e7`) into
   `fixtures/<agent>/`, add pi-projects' 15 (`pi-projects/test/fixtures/` at `0a24555`) where they are

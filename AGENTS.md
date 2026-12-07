@@ -46,8 +46,10 @@ Reference repos, checked out as siblings of this repo (read-only from here; neve
   pi-projects). The published `dist/` is plain ESM that runs on Node >= 20.6 with no type stripping.
 - `npm run check`: type-check `src/` and `test/`, then `node --test`. `npm run build` emits `dist/`
   (`.js` + `.d.ts`). Exact versions of dev dependencies; no runtime dependencies, ever.
-- CI (`.github/workflows/ci.yml`) on every PR, Linux and macOS: `npm ci`, `npm run check`, build, and a
+- CI (`.github/workflows/ci.yml`) on every PR, Linux only: `npm ci`, `npm run check`, build, and a
   Node 20 job that imports `dist/` from a plain `.mjs` file and parses the whole corpus.
+- macOS is not in CI (its runners queue for minutes): run `npm run check` on a Mac before pushing a
+  change to `src/proc.ts` or the tests that spawn processes, and say so in the PR.
 - Tests use recorded fixtures, a fake agent script and temp dirs. No real agent CLI, no login, no fixed
   ports, no paths outside a temp dir, no real clock for deadlines. Every test has a timeout.
 - Real CLIs run only in `scripts/smoke.mjs`, by hand, never in CI.
