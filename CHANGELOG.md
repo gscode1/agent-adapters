@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1 (2026-12-08)
+
+- `./proc`: `killTree` and `treeGroups` no longer signal root's process group unless root leads it. A root
+  spawned without `detached: true` shares the caller's group, and killTree killed the caller too. Such a root
+  and its descendants in that group are now signalled by pid; groups the descendants lead (claude's Bash
+  tools) are still killed as groups. A detached root is killed as before.
+- Corpus unchanged. CLI versions of the recorded corpus: claude 2.1.333, 2.1.337 and 2.1.339, codex 0.174.0,
+  agy 1.5.20 and 1.5.25, opencode 2.4.4, pi 1.8.0.
+
 ## 0.3.0 (2026-12-08)
 
 Additive: every 0.2 call gives the same `command()`; `parse()` gives the same values plus the two new facts,
