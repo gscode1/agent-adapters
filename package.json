@@ -1,6 +1,6 @@
 {
   "name": "@gscode1/agent-adapters",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Drive coding-agent CLIs (pi, Claude Code, Codex, agy, opencode) headlessly with one result shape.",
   "keywords": [
     "coding-agent",

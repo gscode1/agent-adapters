@@ -75,8 +75,10 @@ Reference repos, checked out as siblings of this repo (read-only from here; neve
 - `gh pr checks <n> --watch`; fix and push until green; report the final CI result.
 - Merge only after checks pass: `gh pr merge --squash --delete-branch <n>`, then `git pull` on `main`
   and check `git worktree list`.
-- Releases: bump `package.json`, update `CHANGELOG.md`, tag `v<version>`, publish. The release note
-  lists the CLI versions of the recorded corpus. Semver; `0.x` until all three consumers have migrated.
+- Releases: in a PR, bump `package.json` and date the `CHANGELOG.md` section (`## <version> (<date>)`);
+  the section lists the CLI versions of the recorded corpus. After the merge, tag `v<version>` on `main`
+  and push the tag: `.github/workflows/publish.yml` checks, publishes with npm trusted publishing
+  (provenance, no token) and creates the GitHub release from that section. Semver; `0.x` until all three consumers have migrated.
 - Never force-push `main`, rewrite shared history or bypass checks. Never use `git stash` when other
   agents may work in parallel worktrees (the stash is shared).
 

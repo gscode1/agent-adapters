@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (0.1.0)
+## 0.1.0 (2026-12-07)
 
 - The adapter table for pi, claude, codex, agy and opencode: `command()` (mechanics argv, env and stdin;
   policy comes in as `args`/`env`) and `parse()` into one `Parsed` with usage and cost of one meaning.

@@ -62,7 +62,7 @@ adapter code. If the project stops, the corpus and contract remain useful on the
 - [x] `scripts/smoke.mjs` and one smoke run per agent on current CLIs, recorded in `versions.json`
   (2026-12-07: claude haiku, codex and agy defaults, pi and opencode on DeepSeek).
 - [x] `npm pack`, install the tarball in a clean temp prefix, import from a plain `.mjs` on Node 20.
-- [ ] Publish `0.1.0` (ask the operator first).
+- [x] Publish `0.1.0` (operator's go, 2026-12-07).
 - Exit: check green; reconciliation decided in writing; smoke run of all five agents; `0.1.0` on npm.
   No consumer has changed.
 
