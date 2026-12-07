@@ -1,0 +1,14 @@
+{
+  "completed": true,
+  "error": null,
+  "final": "The command printed `SLEPT`.\n\nBANANA",
+  "answer": "The command printed `SLEPT`.\n\nBANANA",
+  "denied": [],
+  "usage": {
+    "input": 34663,
+    "output": 292,
+    "cost": null
+  },
+  "plainTail": "",
+  "sessionId": "e369921c-f23e-4901-953a-d2d613b7f9f5"
+}

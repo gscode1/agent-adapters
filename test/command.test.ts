@@ -76,3 +76,18 @@ test("opencode callerSession: --session on every call, never --fork", () => {
   assert.deepEqual(argv("opencode", { ...o, resume: true }), ["run", "--standalone", "--format", "json", "--session", "ses_1"]);
   assert.deepEqual(argv("pi", o), argv("pi", { ...first, sessionId: "ses_1" }));
 });
+
+test("agy live: agy acp without the model and effort flags; they become config options, model first", () => {
+  const args = ["--settings", "{}", "--model=x-low", "--effort", "low", "--add-dir", "/d"];
+  assert.deepEqual(agents.agy.command({ ...first, live: true, args }), { bin: "agy", args: ["acp", "--settings", "{}", "--add-dir", "/d"], env: {}, stdin: "" });
+  const live = agents.agy.live;
+  assert.ok(live?.kind === "acp");
+  assert.deepEqual(Object.entries(live.config({ ...first, args })), [["model", "x-low"], ["thought_level", "low"]]);
+  assert.deepEqual(live.config({ ...first, args, model: "M", thinking: "high" }), { model: "M", thought_level: "high" });
+  assert.deepEqual(live.config(first), {});
+});
+
+test("codex and opencode have no live mode", () => {
+  assert.throws(() => agents.codex.command({ ...first, live: true }), /codex has no live mode/);
+  assert.throws(() => agents.opencode.command({ ...first, live: true }), /opencode has no live mode/);
+});

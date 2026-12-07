@@ -18,7 +18,7 @@ const END: Record<AgentName, RegExp> = {
   pi: /"type":"agent_end"/,
   claude: /"type":"result"/,
   codex: /"type":"turn\.completed"/,
-  agy: /"event":"result"/,
+  agy: /"event":"result"|"stopReason":/,
   opencode: /"type":"step_finish".*"reason":"(?!tool-calls")/,
 };
 

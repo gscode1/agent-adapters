@@ -1,6 +1,7 @@
 // The adapter table: one plain entry per agent (docs/design.md §4). Mechanics only: the caller's policy comes in
 // as CallOptions.args and env. Per-CLI facts behind each entry: docs/agents.md.
 // from potok src/agents.ts@df369e7
+import { parseAcp } from "./acp.ts";
 import { num, obj, scan, str, tail, TRUNCATED, type Json } from "./scan.ts";
 
 export type AgentName = "pi" | "claude" | "agy" | "opencode" | "codex";
@@ -16,13 +17,16 @@ export interface CallOptions {
   prompt: string;
   thinking?: Thinking; // opencode needs `model` (a model variant); without one it is dropped
   callerSession?: boolean; // opencode only: `--session <sessionId>` on every call, never `--fork`; the id starts with "ses"
+  live?: boolean; // the agent's live transport (Adapter.live) instead of print mode; throws for an agent without one
 }
 
 export interface Command {
   bin: string; // default binary name; the caller may replace it with a resolved path
   args: string[];
   env: Record<string, string>; // mechanics env + CallOptions.env; apply on top of agentEnv()
-  stdin: string | null; // text to write, then close; null: open no pipe
+  // Text to write, then close; null: open no pipe. With live: the first text to write, and the pipe stays open
+  // (stdin codec: the prompt's line + "\n"; ACP: "").
+  stdin: string | null;
 }
 
 export interface Usage {
@@ -55,11 +59,26 @@ export interface Adapter {
   caps: Caps;
   command(o: CallOptions): Command; // pure
   parse(out: string): Parsed; // pure; stdout and stderr together, matched per line
+  live?: StdinLive | AcpLive; // pi, claude: stdin; agy: acp; codex, opencode: none
+}
+
+// Live delivery over stdin: the caller writes line(text) + "\n" during the run and keeps the running state.
+export interface StdinLive {
+  kind: "stdin";
+  line(text: string): string; // one JSON line, without the newline
+  read(e: Record<string, unknown>): string | null; // the text of a user message the agent echoes as taken
+  settled(e: Record<string, unknown>): boolean; // the agent is idle until the next line
+}
+
+// Live delivery over ACP (src/acp.ts): the caller's client sends the requests.
+export interface AcpLive {
+  kind: "acp";
+  config(o: CallOptions): Record<string, string>; // config options in key order, set before the first prompt
 }
 
 // from potok src/agents.ts@df369e7: a leading `-`, `@` or `/` makes the CLI read the prompt as a flag, a file or
 // a command, also on stdin; a space doesn't.
-function protect(prompt: string): string {
+export function protect(prompt: string): string {
   return /^[-@/]/.test(prompt) ? ` ${prompt}` : prompt;
 }
 
@@ -68,6 +87,10 @@ const has = (flags: string[], x: string) => flags.some((f) => x === f || x.start
 const without = (a: string[], flags: string[]): string[] => a.filter((x, i) => !has(flags, x) && !flags.includes(a[i - 1] ?? ""));
 const flagValue = (a: string[], flag: string): string | undefined =>
   a.reduce<string | undefined>((v, x, i) => (x === flag ? (a[i + 1] ?? v) : x.startsWith(`${flag}=`) ? x.slice(flag.length + 1) : v), undefined);
+
+const noLive = (agent: string, o: CallOptions): void => {
+  if (o.live) throw new Error(`${agent} has no live mode`);
+};
 
 const cmd = (bin: string, args: string[], o: CallOptions, stdin: string, env: Record<string, string> = {}): Command => ({
   bin, args, env: { ...env, ...o.env }, stdin,
@@ -158,13 +181,13 @@ const claude: Adapter = {
 const codex: Adapter = {
   caps: { usageScope: "session", schemaFlag: false, cleanExit: false },
   // codex assigns the thread id, so sessionId is only used to resume. `-`: the prompt is on stdin.
-  command: (o) => cmd("codex", [
+  command: (o) => (noLive("codex", o), cmd("codex", [
     "exec", ...(o.resume ? ["resume"] : []), "--json",
     // -m may not repeat and beats -c model=, so the caller's goes when model is set.
     ...(o.model ? [...without(o.args ?? [], ["-m", "--model"]), "-m", o.model] : (o.args ?? [])),
     ...(o.thinking ? ["-c", `model_reasoning_effort=${JSON.stringify(o.thinking)}`] : []),
     ...(o.resume ? [o.sessionId] : []), "-",
-  ], o, o.prompt),
+  ], o, o.prompt)),
   // The last agent_message is the answer. A top-level `error` can be a retry the turn survives, so turn.completed
   // clears it; `error` items are config warnings. Usage is cumulative over the session.
   parse: (out) => {
@@ -190,7 +213,9 @@ const codex: Adapter = {
 const agy: Adapter = {
   caps: { usageScope: "run", schemaFlag: false, cleanExit: false },
   // agy assigns the conversation id. It ignores a plain piped stdin; a bare -p takes the next argument, hence `-p=`.
-  command: (o) => cmd("agy", [
+  // Live is `agy acp`, which exits with its usage on --model and --effort: they become config options (live.config).
+  // A caller's --settings stays: `agy acp` refuses it (1.5.25), and a deny must fail loudly, not vanish (design §3).
+  command: (o) => o.live ? cmd("agy", ["acp", ...without(o.args ?? [], ["--model", "--effort"])], o, "") : cmd("agy", [
     "--input-format", "stream-json", "--output-format", "stream-json", ...(o.args ?? []),
     ...(o.model ? ["--model", o.model] : []),
     ...(o.thinking ? ["--effort", o.thinking] : []),
@@ -200,6 +225,7 @@ const agy: Adapter = {
   // agent_response steps; output_tokens already includes the thinking tokens. No cost.
   parse: (out) => {
     const { events, plain } = scan(out);
+    if (events.some((e) => e.jsonrpc === "2.0")) return parseAcp(events, tail(plain));
     const p: Parsed = { completed: false, error: null, final: "", answer: "", denied: [], usage: null, plainTail: tail(plain) };
     let step: unknown;
     for (const e of events) {
@@ -223,6 +249,15 @@ const agy: Adapter = {
     p.answer = p.final;
     return p;
   },
+  // from pi-projects src/agents.ts@ec6494a: the model first; agy splits a variant id (gemini-4-hydrogen-low) into
+  // model and thought_level (1.5.25).
+  live: {
+    kind: "acp",
+    config: (o) => {
+      const [model, effort] = [o.model ?? flagValue(o.args ?? [], "--model"), o.thinking ?? flagValue(o.args ?? [], "--effort")];
+      return { ...(model ? { model } : {}), ...(effort ? { thought_level: effort } : {}) };
+    },
+  },
 };
 
 const opencode: Adapter = {
@@ -231,11 +266,11 @@ const opencode: Adapter = {
   // --standalone: a private server under this process, so killTree reaches its tools. opencode assigns the id;
   // a resume forks it, as a plain --session creates a missing one (callerSession wants exactly that). The file
   // watcher walks / and $HOME first (40 s). Thinking picks the model's variant, so it needs a model.
-  command: (o) => cmd("opencode", [
+  command: (o) => (noLive("opencode", o), cmd("opencode", [
     "run", "--standalone", "--format", "json", ...(o.args ?? []),
     ...(o.model ? ["-m", o.thinking ? `${o.model}#${o.thinking}` : o.model] : []),
     ...(o.callerSession ? ["--session", o.sessionId] : o.resume ? ["--session", o.sessionId, "--fork"] : []),
-  ], o, protect(o.prompt), { OPENCODE_DISABLE_FILEWATCHER: "1" }),
+  ], o, protect(o.prompt), { OPENCODE_DISABLE_FILEWATCHER: "1" })),
   // No end event: the run is over when the last step event is a step_finish for another reason than tool calls,
   // or an error.
   parse: (out) => {
