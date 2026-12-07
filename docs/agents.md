@@ -5,7 +5,8 @@ was seen on. Flags here are a guide; the golden `command()` tests are the truth.
 changes a fact, re-record with `scripts/smoke.mjs --record` and update this page in the same PR.
 
 Sources: potok `src/agents.ts`, `docs/design.md` (`df369e7`); pi-projects `src/agents.ts`,
-`docs/design.md`, `docs/midturn-pp-send.md` (`0a24555`); pi-tick `extensions/tick/bin/agents/*.mjs`.
+`docs/design.md`, `docs/midturn-pp-send.md` (`0a24555`;
+agy ACP from `ec6494a`); pi-tick `extensions/tick/bin/agents/*.mjs`.
 Marked **M** = mechanics (package), **P** = policy (caller), **R** = a difference between the consumers'
 parsers, decided in the phase 1 reconciliation (2026-12-07); the corpus and `test/parse.test.ts` hold each
 decision.
@@ -142,15 +143,30 @@ decision.
 - **M** Every run saves a conversation. `agy conversations clean --yes <id>` deletes it; **without an id
   it deletes all conversations**, so validate the id first (pi-tick's guard; 0.3).
 - **P** `--dangerously-skip-permissions` (`--mode accept-edits` is no restriction: agy still reports
-  `always-proceed`), `--disable-slash-commands`, `--settings '{"permissions":{"deny":[…]}}'`. Deny rules
+  `always-proceed`), `--disable-slash-commands`, `--settings '{"permissions":{"deny":[…]}}'`
+  (print mode only). Deny rules
   match only kinds (command, read_file, write_file, read_url, execute_url, download_url, mcp,
   unsandboxed), not tool names: schedule, invoke_subagent, send_message, manage_task cannot be denied.
   A later `--settings` in caller args replaces the deny. Repo `.agents/hooks.json` and global hooks
   always run, even with every kind denied (potok refuses read-only mode for agy). `--json-schema` is
   unreliable: agy's retry wrapped a wrong answer in the schema and it passed.
-- `agy acp` (live, not built) has no `--settings`, so an `mcp(*)` deny is lost there.
+- **M** ACP (pi-projects 0.7.0; package 0.2): `agy acp`, JSON-RPC lines on stdin, answers in the output.
+  `initialize`; `session/new {cwd, mcpServers: []}` or `session/load {sessionId}` (also opens a `-p`
+  conversation and replays it before its answer); `session/set_config_option` `model`, then
+  `thought_level` (unknown value: error -32602); `session/prompt`. `--model`, `--effort` and `--settings`
+  make it exit 1 with its usage.
+- **M** A later `session/prompt` supersedes the running one: that one answers `end_turn` at once and agy
+  reads the new text after the running tool (observed, not documented). Usage: sum of all prompt
+  answers; `outputTokens` includes `thoughtTokens` (pi-projects adds them again). No cost.
+- **P** ACP: `--dangerously-skip-permissions`; without it agy sends `session/request_permission` to the
+  client. No deny works under ACP (agy #1966, open; reported 1.5.18 to 1.5.24, `--settings` refused on
+  1.5.25): every MCP server enabled in agy is reachable; `mcpServers: []` is only the client's list.
+  pi-projects accepts this until agy fixes it. Retest on each agy upgrade with the smoke deny probe;
+  when it holds, callers pass their deny again.
 
 ## opencode (2.4.4)
+
+- `opencode acp` starts an ACP server (2.4.4, `--help` only). Not used by a consumer; no entry yet.
 
 - **M** `opencode run --standalone --format json [-m m[#effort]] [--session <id> --fork]`, env
   `OPENCODE_DISABLE_FILEWATCHER=1`, prompt on stdin. `--standalone` keeps the run killable (the shared
