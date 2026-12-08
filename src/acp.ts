@@ -26,16 +26,17 @@ export const acp = {
 // here. Observed on agy 1.5.25, not a documented contract: session/load replays the conversation before its answer
 // (which, like session/new's, has the sessionId), and each prompt answer's usage covers only its own model calls.
 // The last prompt answer (stopReason) or error answer decides, unless the agent worked on after it (that answer
-// was superseded); the answer is the text after the last tool call.
+// was superseded); the answer is the text after the last tool call, and after the last prompt answer.
 export function parseAcp(events: Json[], plainTail: string): Parsed {
   const p: Parsed = { completed: false, error: null, final: "", answer: "", denied: [], usage: null, plainTail };
-  let open = false;
+  let [open, answered] = [false, false];
   for (const e of events) {
     const r = obj(e.result);
     const u = obj(obj(e.params).update);
     if (typeof r.sessionId === "string") [open, p.sessionId] = [true, p.sessionId ?? r.sessionId];
     if (e.error) [p.completed, p.error] = [true, str(obj(e.error).message) ?? "ACP error"];
     const stop = r.stopReason;
+    answered ||= typeof stop === "string";
     if (typeof stop === "string") [p.completed, p.error] = [true, stop === "end_turn" ? null : stop === "max_tokens" ? TRUNCATED : `the run ended with reason ${stop}`];
     if (r.usage && typeof r.usage === "object") {
       // outputTokens already includes thoughtTokens (agy: 11132 + 166 = 11298 total, 106 thought). No cost.
@@ -48,7 +49,8 @@ export function parseAcp(events: Json[], plainTail: string): Parsed {
     const kind = String(u.sessionUpdate);
     if (/^(tool_call|tool_call_update|agent_message_chunk|agent_thought_chunk)$/.test(kind)) [p.completed, p.error] = [false, null];
     if (kind === "tool_call" || kind === "tool_call_update") p.final = "";
-    if (kind === "agent_message_chunk") p.final += String(obj(u.content).text ?? "");
+    // A thought chunk can come first, so the next prompt's text is told by the answer before it, not by completed.
+    if (kind === "agent_message_chunk") [p.final, answered] = [(answered ? "" : p.final) + String(obj(u.content).text ?? ""), false];
   }
   p.final = p.answer = p.final.trim();
   return p;

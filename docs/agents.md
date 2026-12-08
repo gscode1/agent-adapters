@@ -189,7 +189,8 @@ decision.
   `thought_level` (unknown value: error -32602); `session/prompt`. `--model`, `--effort` and `--settings`
   make it exit 1 with its usage (`--settings` rechecked by the deny probe, 1.5.25, 2026-12-07).
 - **M** ACP parse: the last prompt answer (`stopReason`) or JSON-RPC error answer ends the run; later output
-  undoes it (a superseded prompt). Error text: `end_turn` none, `max_tokens` "response truncated…", another
+  undoes it (a superseded prompt). The answer is the text after the last tool call and the last prompt answer
+  (0.3.4; before, a later prompt's text was appended to the earlier answer). Error text: `end_turn` none, `max_tokens` "response truncated…", another
   reason "the run ended with reason <r>", an error answer its message, else "ACP error". `session/load` of a
   missing session answers the error `Session not found: <id>` and agy exits 0 → `agent_error` (smoke
   1.5.25, `agy/smoke-acp-missing-session`).

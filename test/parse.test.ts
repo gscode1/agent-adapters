@@ -81,3 +81,13 @@ test("claude: a run without a result answers with its last assistant text; a res
   assert.deepEqual([killed.completed, killed.final, killed.answer, killed.toolSeen], [false, "second", "second", true]);
   assert.equal(agents.claude.parse(lines(said("second"), { type: "result", result: "done" })).final, "done");
 });
+
+test("acp: each prompt's answer starts fresh, also after a thought chunk (a steer)", () => {
+  const opened = { jsonrpc: "2.0", id: 2, result: { sessionId: "s1" } };
+  const say = (text: string) => ({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text } } } });
+  const think = { jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_thought_chunk", content: { text: "hm" } } } };
+  const end = (id: number) => ({ jsonrpc: "2.0", id, result: { stopReason: "end_turn" } });
+  assert.equal(agents.agy.parse(lines(opened, say("A"), end(3), say("B"), end(4))).final, "B");
+  const steer = agents.agy.parse(lines(opened, say("Let me think."), end(3), think, say("BANA"), say("NA"), end(4)));
+  assert.deepEqual([steer.completed, steer.final], [true, "BANANA"]);
+});

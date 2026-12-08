@@ -189,7 +189,8 @@ export function decide(agent: AgentName, o: { resume: boolean }, end: Ending, p:
 - `command()` argv order: fixed flags, caller `args`, model, thinking, schema, session (claude live adds its
   input flags last).
 - ACP `parse`: `completed` from the last prompt answer (`stopReason`) or error answer, undone by later
-  output (a superseded prompt); the answer is the text after the last tool call; usage is set once a prompt
+  output (a superseded prompt); the answer is the text after the last tool call and the last prompt answer
+  (0.3.4: a later prompt's text no longer joins an earlier answer's); usage is set once a prompt
   answer carried it, also for an unfinished run. Error text: `max_tokens` = "response truncated…", another
   stop reason = "the run ended with reason <r>", a JSON-RPC error = its message, else "ACP error".
 - `./proc` exports: `agentEnv(base?)`, `treeGroups`, `killTree(pid, graceMs?)`, `keepAwake`; from 0.2
