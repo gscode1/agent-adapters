@@ -2,7 +2,8 @@
 
 What each CLI does in headless use, as verified by the consumers. Each fact names the CLI version it
 was seen on. Flags here are a guide; the golden `command()` tests are the truth. When a CLI upgrade
-changes a fact, re-record with `scripts/smoke.mjs --record` and update this page in the same PR.
+changes a fact, re-record with `scripts/smoke.mjs --record` and update this page in the same PR. `.potok/agent_releases.yaml`
+checks new releases' notes against this page and the code (see AGENTS.md, `agent-versions.json`).
 
 Sources: potok `src/agents.ts`, `docs/design.md` (`df369e7`); pi-projects `src/agents.ts`,
 `docs/design.md`, `docs/midturn-pp-send.md` (`0a24555`;
