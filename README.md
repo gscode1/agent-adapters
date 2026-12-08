@@ -9,9 +9,11 @@ meaning), decides the outcome of a run, and provides the child environment and a
 parses incrementally (`fold()`), runs without a saved session (`noSession`) and cleans up agy conversations.
 Permissions, the spawn loop and result files stay with the caller.
 
-Status: 0.3.0; consumers not migrated yet. See [docs/design.md](docs/design.md) and [docs/plan.md](docs/plan.md).
+Status: 0.3.4. [potok](https://github.com/gscode1/potok) and [pi-projects](https://github.com/gscode1/pi-projects)
+have migrated and drive all their agents through it; whether [pi-tick](https://github.com/gscode1/pi-tick)
+migrates is not decided yet. See [docs/design.md](docs/design.md) and [docs/plan.md](docs/plan.md).
 
-Used by [potok](https://github.com/gscode1/potok), [pi-projects](https://github.com/gscode1/pi-projects)
-and [pi-tick](https://github.com/gscode1/pi-tick).
+Requires Node >= 20.6 (plain ESM, no runtime dependencies). TypeScript consumers need TypeScript >= 5.0: the
+published `.d.ts` files import `./x.ts`, which 4.9 rejects.
 
 License: MIT.

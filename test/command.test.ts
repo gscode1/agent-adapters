@@ -140,3 +140,11 @@ test("a set model or thinking strips the caller's flag (both forms); unset, args
   const all = [...m, ...pt, ...et, "-m", "x", ...ct];
   for (const a of Object.keys(agents) as AgentName[]) assert.ok(argv(a, { ...first, args: all }).join("\0").includes(all.join("\0")), a);
 });
+
+test("stripping: a stripped flag's value is never read as a flag; an attached short value goes too", () => {
+  assert.deepEqual(argv("claude", { ...first, thinking: "high", args: ["--effort", "--effort", "--permission-mode", "plan"] }),
+    ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "plan", "--effort", "high", "--session-id", "S"]);
+  assert.deepEqual(argv("codex", { ...first, model: "M", args: ["-mfoo", "-c", "k=v", "-m=bar"] }), ["exec", "--json", "-c", "k=v", "-m", "M", "-"]);
+  assert.deepEqual(argv("opencode", { ...first, model: "M", args: ["-mfoo"] }), ["run", "--standalone", "--format", "json", "-m", "M"]);
+  assert.deepEqual(argv("codex", { ...first, args: ["-mfoo"] }), ["exec", "--json", "-mfoo", "-"]);
+});

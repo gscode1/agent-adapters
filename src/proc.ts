@@ -41,12 +41,20 @@ export function isProvenProcess(pid: number, start: string | null | undefined): 
 
 // from pi-projects src/agents.ts@ec6494a: claude's --session-id fails on an existing session and --resume on a
 // missing one, so a caller looks for the session file under any project folder (in CLAUDE_CONFIG_DIR when set, as
-// claude does) to set CallOptions.resume.
+// claude does) to set CallOptions.resume. The id is a file name, so a path in it finds nothing; an unreadable folder
+// has no session.
 export function claudeSessionExists(sessionId: string, home = homedir(), configDir = process.env.CLAUDE_CONFIG_DIR): boolean {
+  if (!sessionId || /[\\/]|\.\./.test(sessionId)) return false;
   const root = join(configDir || join(home, ".claude"), "projects");
-  if (!existsSync(root)) return false;
-  return readdirSync(root).some((dir) => existsSync(join(root, dir, `${sessionId}.jsonl`)));
+  try {
+    return readdirSync(root).some((dir) => existsSync(join(root, dir, `${sessionId}.jsonl`)));
+  } catch {
+    return false;
+  }
 }
+
+// Group 0 is the caller's own, -1 every process the caller may signal, and pid 1 the parent of everything.
+const safeRoot = (root: number): boolean => Number.isInteger(root) && root > 1 && root !== process.pid;
 
 // What killTree signals: a negative number is a process group, a positive one a single pid. claude runs each Bash
 // tool command in its own group, so killing only the agent's group orphans them. Root's own group is signalled
@@ -54,6 +62,7 @@ export function claudeSessionExists(sessionId: string, home = homedir(), configD
 // signalled one by one, so the caller never kills itself.
 function treeTargets(root: number): Set<number> {
   const out = new Set<number>();
+  if (!safeRoot(root)) return out;
   let table: string;
   try {
     table = execFileSync("ps", ["-A", "-o", "pid=,ppid=,pgid="], { encoding: "utf8" });
@@ -110,10 +119,13 @@ function anyAlive(targets: Iterable<number>): boolean {
 // the agent dies its children belong to pid 1 and can no longer be found from it. `root` should lead its own
 // group (spawned with `detached: true`); if it does not, it and its descendants in that group are killed by pid
 // and the group itself, the caller's, is left alone. Group `root` exists only if root leads it, so adding it is
-// safe and covers a failed `ps`.
+// safe. When `ps` lists nothing (it failed, or root is gone and its pid unused), root's pid is signalled as well, so a
+// non-detached root still dies; a listed root is already covered, and a pid seen alive is never guessed at.
+// Pid 0, 1 and the caller's own are refused.
 export async function killTree(root: number, graceMs = 2000): Promise<void> {
-  const targets = treeTargets(root);
-  targets.add(-root);
+  if (!safeRoot(root)) return;
+  const found = treeTargets(root);
+  const targets = (found.size ? found : found.add(root)).add(-root);
   signal(targets, "SIGTERM");
   const until = Date.now() + graceMs;
   while (Date.now() < until && anyAlive(targets)) await new Promise((r) => setTimeout(r, 100));
@@ -135,7 +147,7 @@ export function keepAwake(pid: number): void {
 // listed one by one: its LS_ADDRESS and CSRF_TOKEN would point a nested agy at the parent's language server.
 // OPENCODE_CONFIG* and OPENCODE_PERMISSION are a caller's policy, not nesting markers (design §8 item 11).
 const NESTED = /^(CLAUDECODE|AI_AGENT|AGENT|OPENCODE|OPENCODE_(SESSION_ID|TERMINAL)|PI_CODING_AGENT|PI_SESSION_ID|PI_SESSION_FILE|CLAUDE_CODE_\w+|PI_CODING_AGENT_\w+|CODEX_(CI|SESSION_ID|THREAD_ID|TOOL_CALL_ID|VERSION|SANDBOX\w*)|ANTIGRAVITY_(AGENT|AGENTAPI_EXE|CONVERSATION_ID|CSRF_TOKEN|LS_ADDRESS|LS_VERSION|SOURCE_METADATA|TRAJECTORY_ID))$/;
-const LOGIN = /^(CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CODE_USE_(?!\w*_FILE_DESCRIPTOR$)\w+|PI_CODING_AGENT_DIR|PI_CODING_AGENT_SESSION_DIR)$/;
+const LOGIN = /^(CLAUDE_CODE_(OAUTH_TOKEN|OAUTH_REFRESH_TOKEN|SKIP_BEDROCK_AUTH|SKIP_VERTEX_AUTH|CLIENT_CERT|CLIENT_KEY|CLIENT_KEY_PASSPHRASE|API_KEY_HELPER_TTL_MS)|CLAUDE_CODE_USE_(?!\w*_FILE_DESCRIPTOR$)\w+|PI_CODING_AGENT_DIR|PI_CODING_AGENT_SESSION_DIR)$/;
 const GIT = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY", "GIT_NAMESPACE"];
 
 export function agentEnv(base: Record<string, string | undefined> = process.env): Record<string, string | undefined> {

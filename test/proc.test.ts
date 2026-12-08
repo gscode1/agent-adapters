@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agents, type AgentName } from "../src/agents.ts";
 import { decide } from "../src/outcome.ts";
-import { agentEnv, claudeSessionExists, cleanAgyConversation, isPidAlive, isProvenProcess, isSameProcess, killTree, processStart } from "../src/proc.ts";
+import { agentEnv, claudeSessionExists, cleanAgyConversation, isPidAlive, isProvenProcess, isSameProcess, killTree, processStart, treeGroups } from "../src/proc.ts";
 
 const fake = join(import.meta.dirname, "fake-agent.mjs");
 const fixtures = join(import.meta.dirname, "..", "fixtures");
@@ -21,6 +21,13 @@ test("agentEnv drops nesting markers and git locations, keeps logins and policy"
   const env = agentEnv(Object.fromEntries([...keep, ...drop].map((k) => [k, "v"])));
   assert.deepEqual(Object.keys(env).sort(), [...keep, "GIT_TERMINAL_PROMPT"].sort());
   assert.equal(env.GIT_TERMINAL_PROMPT, "0");
+});
+
+test("agentEnv keeps claude's auth and client-certificate variables", () => {
+  const keep = ["CLAUDE_CODE_SKIP_BEDROCK_AUTH", "CLAUDE_CODE_SKIP_VERTEX_AUTH", "CLAUDE_CODE_CLIENT_CERT", "CLAUDE_CODE_CLIENT_KEY",
+    "CLAUDE_CODE_CLIENT_KEY_PASSPHRASE", "CLAUDE_CODE_OAUTH_REFRESH_TOKEN", "CLAUDE_CODE_API_KEY_HELPER_TTL_MS"];
+  const env = agentEnv(Object.fromEntries([...keep, "CLAUDE_CODE_CLIENT_KEY_X"].map((k) => [k, "v"])));
+  assert.deepEqual(Object.keys(env).sort(), [...keep, "GIT_TERMINAL_PROMPT"].sort());
 });
 
 test("killTree kills an agent that ignores SIGTERM and its grandchild in another group", { timeout: 20_000 }, async () => {
@@ -76,6 +83,41 @@ test("killTree on an agent sharing the caller's group spares the caller", { time
   }
 });
 
+// Never killTree(0) or killTree(1) for real: without the guard they signal the caller's group or every process.
+test("killTree and treeGroups refuse pid 0, 1, a non-integer and the caller", async () => {
+  for (const root of [0, 1, -1, 1.5, NaN, process.pid]) assert.deepEqual([...treeGroups(root)], [], String(root));
+  await killTree(process.pid, 0);
+  assert.equal(isPidAlive(process.pid), true);
+});
+
+test("killTree kills a root that shares the caller's group when ps fails", { timeout: 20_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "aa-kill-"));
+  const pids = join(dir, "pids.json");
+  const child = spawn(process.execPath, [fake], { stdio: "ignore", env: { ...process.env, FAKE_HANG: "1", FAKE_IGNORE_TERM: "1", FAKE_PIDS: pids } });
+  const exited = new Promise((r) => child.once("exit", r));
+  const path = process.env.PATH;
+  let grandchild: number | undefined;
+  try {
+    while (grandchild === undefined) {
+      await new Promise((r) => setTimeout(r, 50));
+      try {
+        grandchild = (JSON.parse(readFileSync(pids, "utf8")) as { grandchild: number }).grandchild;
+      } catch {
+        // not written yet
+      }
+    }
+    process.env.PATH = dir; // no ps
+    await killTree(child.pid!, 300);
+    process.env.PATH = path;
+    assert.equal(await Promise.race([exited.then(() => true), new Promise((r) => setTimeout(() => r(false), 2000))]), true);
+  } finally {
+    process.env.PATH = path;
+    child.kill("SIGKILL");
+    if (grandchild !== undefined) try { process.kill(grandchild, "SIGKILL"); } catch { /* already gone */ }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // What a consumer's spawn loop does, in short: command(), agentEnv() under its env, stdin, parse, decide.
 test("each agent's command runs, replays, parses and decides ok", { timeout: 30_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "aa-run-"));
@@ -124,6 +166,13 @@ test("claudeSessionExists looks under any project folder, in CLAUDE_CONFIG_DIR w
     writeFileSync(join(dir, ".claude", "projects", "-work", "S.jsonl"), "");
     assert.deepEqual([claudeSessionExists("S", dir, ""), claudeSessionExists("T", dir, "")], [true, false]);
     assert.equal(claudeSessionExists("S", join(dir, "other"), join(dir, ".claude")), true);
+    // An id is a file name: "" would match ".jsonl" and "../x" a file outside the project folders.
+    writeFileSync(join(dir, ".claude", "projects", "-work", ".jsonl"), "");
+    writeFileSync(join(dir, ".claude", "projects", "x.jsonl"), "");
+    for (const bad of ["", "../x", "..\\x", "-work/S"]) assert.equal(claudeSessionExists(bad, dir, ""), false, bad);
+    mkdirSync(join(dir, "cfg"));
+    writeFileSync(join(dir, "cfg", "projects"), "");
+    assert.equal(claudeSessionExists("S", dir, join(dir, "cfg")), false); // projects is a file: ENOTDIR
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

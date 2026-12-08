@@ -22,14 +22,18 @@ decision.
 - **M** The agent may spawn commands in their own process groups (claude runs each Bash command in its
   own group). `killTree` lists every descendant's group before SIGTERM (children reparent to pid 1 once
   the agent dies), waits a grace period, lists again, then SIGKILL. Root's own group only if root leads
-  it; else that group is the caller's, and root and its descendants in it are signalled by pid.
+  it; else that group is the caller's, and root and its descendants in it are signalled by pid. Root's pid is
+  always signalled too, so a failed `ps` still kills a root that does not lead its group (0.3.4). Root 0, 1,
+  a non-integer or the caller's own pid is refused: nothing is signalled (`kill(-1)` reaches every process).
 - **M** Nesting markers make a nested agent misbehave (claude fails to authenticate under `CLAUDECODE`).
   `agentEnv` drops: `CLAUDECODE`, `AI_AGENT`, `AGENT`, `OPENCODE`, `OPENCODE_SESSION_ID`,
   `OPENCODE_TERMINAL`, `PI_CODING_AGENT`, `PI_SESSION_ID`, `PI_SESSION_FILE`, `CLAUDE_CODE_*`,
   `PI_CODING_AGENT_*`, `CODEX_{CI,SESSION_ID,THREAD_ID,TOOL_CALL_ID,VERSION,SANDBOX*}`,
   `ANTIGRAVITY_{AGENT,AGENTAPI_EXE,CONVERSATION_ID,CSRF_TOKEN,LS_ADDRESS,LS_VERSION,SOURCE_METADATA,TRAJECTORY_ID}`,
   `GIT_DIR` and related git variables; sets `GIT_TERMINAL_PROMPT=0`. Keeps logins:
-  `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_*` (not `*_FILE_DESCRIPTOR`), `PI_CODING_AGENT_DIR`,
+  `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_*` (not `*_FILE_DESCRIPTOR`), and from 0.3.4
+  `CLAUDE_CODE_{OAUTH_REFRESH_TOKEN,SKIP_BEDROCK_AUTH,SKIP_VERTEX_AUTH,CLIENT_CERT,CLIENT_KEY,CLIENT_KEY_PASSPHRASE,API_KEY_HELPER_TTL_MS}`
+  (Bedrock/Vertex auth skips, mTLS client certificate, OAuth refresh, apiKeyHelper TTL), `PI_CODING_AGENT_DIR`,
   `PI_CODING_AGENT_SESSION_DIR`. Source: potok `src/proc.ts:84-88`, minus the `OPENCODE_CONFIG*`/
   `OPENCODE_PERMISSION` names (design §8 item 11).
 - **M** Two concurrent runs resuming one session are not refused: pi and claude silently fork the
@@ -129,7 +133,7 @@ decision.
 
 - **M** `codex exec [resume] --json [-m m | -c model="m"] [-c model_reasoning_effort="t"] [<thread id>] -`,
   prompt on stdin (`-`). `exec resume` has no `-s`, so sandbox settings go through `-c`. `-m` cannot
-  repeat and beats `-c model=…`; strip `-m/--model` from caller `args` when `model` is set. A caller's
+  repeat and beats `-c model=…`; strip `-m/--model` (also `-mv`, 0.3.4) from caller `args` when `model` is set. A caller's
   `-c model_reasoning_effort=…` is not stripped (`-c` carries every key). Caller
   `args` must be valid for both `exec` and `exec resume`.
 - **M** codex assigns the session id: `thread.started.thread_id`.
@@ -189,7 +193,8 @@ decision.
   `thought_level` (unknown value: error -32602); `session/prompt`. `--model`, `--effort` and `--settings`
   make it exit 1 with its usage (`--settings` rechecked by the deny probe, 1.5.25, 2026-12-07).
 - **M** ACP parse: the last prompt answer (`stopReason`) or JSON-RPC error answer ends the run; later output
-  undoes it (a superseded prompt). Error text: `end_turn` none, `max_tokens` "response truncated…", another
+  undoes it (a superseded prompt). The answer is the text after the last tool call and the last prompt answer
+  (0.3.4; before, a later prompt's text was appended to the earlier answer). Error text: `end_turn` none, `max_tokens` "response truncated…", another
   reason "the run ended with reason <r>", an error answer its message, else "ACP error". `session/load` of a
   missing session answers the error `Session not found: <id>` and agy exits 0 → `agent_error` (smoke
   1.5.25, `agy/smoke-acp-missing-session`).
@@ -211,7 +216,7 @@ decision.
 - **M** `opencode run --standalone --format json [-m m[#effort]] [--session <id> --fork]`, env
   `OPENCODE_DISABLE_FILEWATCHER=1`, prompt on stdin. `--standalone` keeps the run killable (the shared
   background service escapes kills). The filewatcher walks `/` and `$HOME` (~40 s). Thinking is a model
-  variant `model#effort`, dropped without a model. A caller's `-m/--model` is stripped when `model` is set.
+  variant `model#effort`, dropped without a model. A caller's `-m/--model` (also `-mv`) is stripped when `model` is set.
 - **M** Sessions, default scheme (potok): opencode assigns the id; resume with `--session <id> --fork`;
   a missing session fails with "Session not found". `callerSession` (pi-projects, 0.2): `--session
   ses_<hex>` on every call, which creates a missing session silently. Ids must start with `ses`.

@@ -56,7 +56,8 @@ module with one recorded corpus fixes that.
 - `args` go before the model and session flags. When `model` is set, the package strips the caller's
   model flag from `args` for every agent (pi, claude, agy `--model`; codex, opencode `-m/--model`); when
   `thinking` is set, the caller's thinking flag (pi `--thinking`, claude and agy `--effort`). Both
-  `--flag v` and `--flag=v` go. So `model` and `thinking` win with exactly one flag each (codex `-m`
+  `--flag v` and `--flag=v` go, and a one-letter flag's attached `-mv` (0.3.4); `args` are read left to right,
+  so a stripped flag's value is never read as a flag. So `model` and `thinking` win with exactly one flag each (codex `-m`
   cannot repeat; pi and claude took the last only by chance). Unset, `args` pass through untouched. A
   caller's codex `-c model_reasoning_effort=…` stays: `-c` carries every config key.
 - Knowledge about policy (agy deny kinds, codex `-c` keys on resume, claude hooks) is shared as text in
@@ -137,7 +138,7 @@ export interface Fold {          // one per run
 export interface Caps {
   usageScope: "run" | "session"; // "session": the CLI reports only a session total (codex)
   schemaFlag: boolean;           // the CLI checks a schema itself; else the caller adds its own prompt suffix
-  cleanExit: boolean;            // the final event does not count when the agent exits non-zero, by a signal, or after a stop (opencode)
+  cleanExit: boolean;            // the final event does not count when the agent exits non-zero, by a signal, or unobserved with a stop (opencode)
 }
 
 export interface StdinLive {       // pi (rpc), claude (stream-json input)
@@ -189,12 +190,14 @@ export function decide(agent: AgentName, o: { resume: boolean }, end: Ending, p:
 - `command()` argv order: fixed flags, caller `args`, model, thinking, schema, session (claude live adds its
   input flags last).
 - ACP `parse`: `completed` from the last prompt answer (`stopReason`) or error answer, undone by later
-  output (a superseded prompt); the answer is the text after the last tool call; usage is set once a prompt
+  output (a superseded prompt); the answer is the text after the last tool call and the last prompt answer
+  (0.3.4: a later prompt's text no longer joins an earlier answer's); usage is set once a prompt
   answer carried it, also for an unfinished run. Error text: `max_tokens` = "response truncated…", another
   stop reason = "the run ended with reason <r>", a JSON-RPC error = its message, else "ACP error".
 - `./proc` exports: `agentEnv(base?)`, `treeGroups`, `killTree(pid, graceMs?)`, `keepAwake`; from 0.2
   `isPidAlive(pid)`, `processStart(pid)`, `isSameProcess(pid, start)` (not for kills), `isProvenProcess(pid,
-  start)` (for kill paths), `claudeSessionExists(sessionId, home?, configDir?)` (I/O, so not in `command()`);
+  start)` (for kill paths), `claudeSessionExists(sessionId, home?, configDir?)` (I/O, so not in `command()`; false for an empty id, one
+  with `/`, `\` or `..`, or an unreadable folder);
   from 0.3 `cleanAgyConversation(id, { bin?, cwd?, env?, timeoutMs? })`: `<bin> conversations clean --yes <id>`
   (defaults `agy`, `agentEnv()`, 10 s, SIGKILL on timeout). An id not matching `^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$`
   is refused before any spawn (without an id agy deletes every conversation). Never rejects: null when deleted,
