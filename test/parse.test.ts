@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { agents } from "../src/agents.ts";
+import { decide } from "../src/outcome.ts";
 
 const lines = (...l: unknown[]) => l.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join("\n");
 
@@ -90,4 +91,20 @@ test("acp: each prompt's answer starts fresh, also after a thought chunk (a stee
   assert.equal(agents.agy.parse(lines(opened, say("A"), end(3), say("B"), end(4))).final, "B");
   const steer = agents.agy.parse(lines(opened, say("Let me think."), end(3), think, say("BANA"), say("NA"), end(4)));
   assert.deepEqual([steer.completed, steer.final], [true, "BANANA"]);
+});
+
+test("an empty error message is still an error", () => {
+  const exit0 = { code: 0, signal: null };
+  const runs = [
+    ["pi", { type: "response", command: "prompt", success: false, error: "" }],
+    ["pi", { type: "message_end", message: { role: "assistant", stopReason: "error", errorMessage: "" } }, { type: "agent_end" }],
+    ["codex", { type: "turn.failed", error: { message: "" } }],
+    ["codex", { type: "error", message: "" }, { type: "turn.failed", error: {} }],
+    ["opencode", { type: "error", error: { message: "" } }],
+  ] as const;
+  for (const [agent, ...events] of runs) {
+    const p = agents[agent].parse(lines(...events));
+    assert.equal(decide(agent, { resume: false }, exit0, p), "agent_error", JSON.stringify(events));
+    assert.ok(p.error, JSON.stringify(events));
+  }
 });

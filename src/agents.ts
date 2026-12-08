@@ -153,7 +153,7 @@ const piState = (): State => {
       if (e.type === "session") p.sessionId ??= str(e.id);
       if (e.type === "agent_end") p.completed = true;
       // from pi-projects src/agents.ts@0a24555: a refused rpc prompt (no model, no login) never reaches agent_end.
-      if (e.type === "response" && e.command === "prompt" && e.success === false) [p.completed, p.error] = [true, String(e.error ?? "prompt refused")];
+      if (e.type === "response" && e.command === "prompt" && e.success === false) [p.completed, p.error] = [true, str(e.error) ?? "prompt refused"];
       const m = obj(e.message);
       if (e.type !== "message_end" || m.role !== "assistant") return;
       const u = obj(m.usage);
@@ -166,7 +166,7 @@ const piState = (): State => {
       if (text) p.final = text;
       // As pi's own print mode: aborted is a failure and length means the answer was cut off.
       const stop = m.stopReason;
-      p.error = stop === "error" || stop === "aborted" ? String(m.errorMessage ?? `request ${stop}`) : stop === "length" ? TRUNCATED : null;
+      p.error = stop === "error" || stop === "aborted" ? str(m.errorMessage) ?? `request ${stop}` : stop === "length" ? TRUNCATED : null;
     },
     // Only a stderr warning, coloured when forced; printed on a first run too, so decide() reads it only on resume.
     plain: (l) => void (newSession ||= /^[^{]*Warning: No project session found with id /.test(l)),
@@ -269,8 +269,8 @@ const codexState = (): State => {
       const item = obj(e.item);
       if (e.type === "thread.started") p.sessionId = str(e.thread_id);
       else if (e.type === "item.completed" && item.type === "agent_message") p.final = String(item.text ?? "");
-      else if (e.type === "error") p.error = String(e.message ?? "codex error");
-      else if (e.type === "turn.failed") [p.error, p.completed] = [String(obj(e.error).message ?? p.error ?? "turn failed"), true];
+      else if (e.type === "error") p.error = str(e.message) ?? "codex error";
+      else if (e.type === "turn.failed") [p.error, p.completed] = [str(obj(e.error).message) ?? p.error ?? "turn failed", true];
       else if (e.type === "turn.completed") {
         const u = obj(e.usage);
         // input_tokens includes the cached ones, output_tokens the reasoning ones; no cost.
@@ -376,7 +376,7 @@ const opencodeState = (): State => {
     },
     parsed: () => {
       const reason = last?.type === "step_finish" ? obj(last.part).reason : undefined;
-      const error = last?.type === "error" ? String(obj(last.error).message ?? "opencode error") : reason === "length" ? TRUNCATED
+      const error = last?.type === "error" ? str(obj(last.error).message) ?? "opencode error" : reason === "length" ? TRUNCATED
         : reason !== undefined && reason !== "stop" && reason !== "tool-calls" ? `the run ended with reason ${String(reason)}` : null;
       return { ...p, completed: error !== null || reason === "stop", error, answer: p.final };
     },
