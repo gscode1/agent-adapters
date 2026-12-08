@@ -1,4 +1,4 @@
-# New releases of the agent CLIs -> claude reads their notes against this package and docs/agents.md -> gh opens
+# New releases of the agent CLIs -> pi (a local model) reads their notes against this package and docs/agents.md -> gh opens
 # an issue per change needed and a pull request that raises agent-versions.json (release notes checked through)
 # for the agents that need none; a push notification lists what was made. A shell step finds what is newer than
 # agent-versions.json first, so with nothing new no agent runs. Versions already analysed are cached in
@@ -28,9 +28,9 @@ steps:
 
   - id: analyze
     if: steps.find.output.any == true
-    agent: claude
-    model: claude-sonnet-5-5
-    thinking: medium
+    # The operator's local model (pi provider local-mac, 99K context, no reasoning levels, hence no `thinking`).
+    agent: pi
+    model: local-mac/Inkling-2-Mini-oQ4e-mtp
     permission: read
     timeout: 30m
     prompt: |
