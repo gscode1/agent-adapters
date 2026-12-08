@@ -23,9 +23,13 @@ test("decide precedence", () => {
   for (const [why, resume, end, parsed, kind] of rows) assert.equal(decide("pi", { resume }, end, parsed), kind, why);
 });
 
-test("opencode's final event counts only with exit 0", () => {
+test("opencode's final event counts only with exit 0 or an unobserved exit", () => {
   assert.equal(decide("opencode", { resume: false }, exit0, done), "ok");
   assert.equal(decide("opencode", { resume: false }, killed, done), "stopped");
   assert.equal(decide("opencode", { resume: false }, { code: null, signal: "SIGKILL" }, done), "no_final_event");
   assert.equal(decide("claude", { resume: false }, { code: null, signal: "SIGKILL" }, done), "ok");
+  const unseen: Ending = { code: null, signal: null };
+  assert.equal(decide("opencode", { resume: false }, unseen, done), "ok");
+  assert.equal(decide("opencode", { resume: false }, { ...unseen, stop: "killed" }, done), "stopped");
+  assert.equal(decide("opencode", { resume: false }, unseen, p({})), "no_final_event");
 });
