@@ -95,8 +95,17 @@ export function protect(prompt: string): string {
 }
 
 // from pi-projects src/agents.ts@ec6494a: `--flag v` and `--flag=v`: the args without these flags, and the last value of one.
-const has = (flags: string[], x: string) => flags.some((f) => x === f || x.startsWith(`${f}=`));
-const without = (a: string[], flags: string[]): string[] => a.filter((x, i) => !has(flags, x) && !flags.includes(a[i - 1] ?? ""));
+// Left to right, so a stripped flag's value is never read as a flag. A one-letter flag also goes as `-mv`.
+const without = (a: string[], flags: string[]): string[] => {
+  const out: string[] = [];
+  let value = false; // the arg is the value of a stripped flag
+  for (const x of a) {
+    if (value) value = false;
+    else if (flags.includes(x)) value = true;
+    else if (!flags.some((f) => x.startsWith(/^-\w$/.test(f) ? f : `${f}=`))) out.push(x);
+  }
+  return out;
+};
 const flagValue = (a: string[], flag: string): string | undefined =>
   a.reduce<string | undefined>((v, x, i) => (x === flag ? (a[i + 1] ?? v) : x.startsWith(`${flag}=`) ? x.slice(flag.length + 1) : v), undefined);
 

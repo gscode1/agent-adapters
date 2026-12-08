@@ -129,7 +129,7 @@ decision.
 
 - **M** `codex exec [resume] --json [-m m | -c model="m"] [-c model_reasoning_effort="t"] [<thread id>] -`,
   prompt on stdin (`-`). `exec resume` has no `-s`, so sandbox settings go through `-c`. `-m` cannot
-  repeat and beats `-c model=…`; strip `-m/--model` from caller `args` when `model` is set. A caller's
+  repeat and beats `-c model=…`; strip `-m/--model` (also `-mv`, 0.3.4) from caller `args` when `model` is set. A caller's
   `-c model_reasoning_effort=…` is not stripped (`-c` carries every key). Caller
   `args` must be valid for both `exec` and `exec resume`.
 - **M** codex assigns the session id: `thread.started.thread_id`.
@@ -212,7 +212,7 @@ decision.
 - **M** `opencode run --standalone --format json [-m m[#effort]] [--session <id> --fork]`, env
   `OPENCODE_DISABLE_FILEWATCHER=1`, prompt on stdin. `--standalone` keeps the run killable (the shared
   background service escapes kills). The filewatcher walks `/` and `$HOME` (~40 s). Thinking is a model
-  variant `model#effort`, dropped without a model. A caller's `-m/--model` is stripped when `model` is set.
+  variant `model#effort`, dropped without a model. A caller's `-m/--model` (also `-mv`) is stripped when `model` is set.
 - **M** Sessions, default scheme (potok): opencode assigns the id; resume with `--session <id> --fork`;
   a missing session fails with "Session not found". `callerSession` (pi-projects, 0.2): `--session
   ses_<hex>` on every call, which creates a missing session silently. Ids must start with `ses`.

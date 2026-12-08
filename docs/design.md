@@ -56,7 +56,8 @@ module with one recorded corpus fixes that.
 - `args` go before the model and session flags. When `model` is set, the package strips the caller's
   model flag from `args` for every agent (pi, claude, agy `--model`; codex, opencode `-m/--model`); when
   `thinking` is set, the caller's thinking flag (pi `--thinking`, claude and agy `--effort`). Both
-  `--flag v` and `--flag=v` go. So `model` and `thinking` win with exactly one flag each (codex `-m`
+  `--flag v` and `--flag=v` go, and a one-letter flag's attached `-mv` (0.3.4); `args` are read left to right,
+  so a stripped flag's value is never read as a flag. So `model` and `thinking` win with exactly one flag each (codex `-m`
   cannot repeat; pi and claude took the last only by chance). Unset, `args` pass through untouched. A
   caller's codex `-c model_reasoning_effort=…` stays: `-c` carries every config key.
 - Knowledge about policy (agy deny kinds, codex `-c` keys on resume, claude hooks) is shared as text in
