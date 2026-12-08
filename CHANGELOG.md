@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.4 (2026-12-08)
+
+- ACP `parse`: a later prompt's text starts a fresh answer. It was appended to the earlier answer ("A", end_turn,
+  "B" gave "AB"; a steer gave "Let me think.BANANA"), also when a thought chunk came first.
+- `parse`: an empty error message falls back to the default text (pi's refused rpc prompt and model error, codex
+  `error` and `turn.failed`, opencode `error`). `error: ""` was falsy, so `decide` returned `ok`.
+- `command()`: the caller's flags are stripped left to right, so a stripped flag's value is never read as a flag
+  (it dropped the arg after a value equal to a stripped flag); a one-letter flag's attached `-mv` goes too (codex
+  got two `-m` and refused the run).
+- `./proc`: `agentEnv` keeps `CLAUDE_CODE_{OAUTH_REFRESH_TOKEN,SKIP_BEDROCK_AUTH,SKIP_VERTEX_AUTH,CLIENT_CERT,
+  CLIENT_KEY,CLIENT_KEY_PASSPHRASE,API_KEY_HELPER_TTL_MS}`. `killTree` and `treeGroups` refuse root 0, 1, a
+  non-integer and the caller's own pid (`killTree(1)` signalled group -1, every process); `killTree` also signals
+  root by pid, so a failed `ps` still kills a root that does not lead its group. `claudeSessionExists` is false
+  for an empty id, one with `/`, `\` or `..`, or an unreadable projects folder (it threw).
+- README: status, and TypeScript >= 5.0 for consumers (the `.d.ts` files import `./x.ts`).
+- Corpus unchanged. CLI versions of the recorded corpus: claude 2.1.333, 2.1.337 and 2.1.339, codex 0.174.0,
+  agy 1.5.20 and 1.5.25, opencode 2.4.4, pi 1.8.0.
+
 ## 0.3.3 (2026-12-08)
 
 - `command()`: when `model` is set, the caller's model flag is stripped from `args` for every agent (pi,
