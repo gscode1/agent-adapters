@@ -133,7 +133,7 @@ export interface Fold {          // one per run
 export interface Caps {
   usageScope: "run" | "session"; // "session": the CLI reports only a session total (codex)
   schemaFlag: boolean;           // the CLI checks a schema itself; else the caller adds its own prompt suffix
-  cleanExit: boolean;            // the final event counts only when the agent exits 0 (opencode)
+  cleanExit: boolean;            // the final event does not count when the agent exits non-zero, by a signal, or after a stop (opencode)
 }
 
 export interface StdinLive {       // pi (rpc), claude (stream-json input)
@@ -169,7 +169,7 @@ export const acp: {
 export interface Ending {          // what the caller's spawn loop observed
   spawnError?: string;
   stop?: string;                   // the caller's own label: "killed", "timeout", "idle_timeout", ...
-  code: number | null;
+  code: number | null;             // code and signal both null: the exit was not observed
   signal: string | null;
 }
 export type OutcomeKind = "ok" | "spawn_error" | "session_lost" | "stopped" | "agent_error" | "no_final_event";
@@ -209,8 +209,8 @@ export function decide(agent: AgentName, o: { resume: boolean }, end: Ending, p:
 1. `spawn_error`.
 2. `session_lost`: `resume && newSession`. pi answers normally from an empty session, so this must come
    before `ok`.
-3. `ok`: `completed && !error`, and exit 0 when `caps.cleanExit`. A finished answer stands even when a
-   kill or deadline came after it.
+3. `ok`: `completed && !error`; with `caps.cleanExit` also exit 0, or an unobserved exit (code and signal
+   null) without a stop. A finished answer stands even when a kill or deadline came after it.
 4. `stopped`: the caller's stop label. Beats the error text agy and codex print on SIGTERM.
 5. `agent_error`: `parsed.error`.
 6. `no_final_event`: with the exit code or signal and `plainTail`.
@@ -309,3 +309,6 @@ earlier callers see. Anything that does not fit a seam is a breaking change and 
     The 0.3 spec's open questions were decided by the coordinator the same day: no pi `toolUse` error, no
     pi RPC end rules and no denied command text in the package (they stay in pi-tick); claude's killed-run
     `final` is the last assistant text; no codex `--ephemeral`.
+16. An `Ending` with code and signal both null means the exit was not observed. For a `cleanExit` agent a
+    finished answer then stands unless a stop is set (pi-projects' lost wrapper; potok never passes it
+    without `spawnError`). 0.3.2 (Fable, accepted by the coordinator, 2026-12-08).

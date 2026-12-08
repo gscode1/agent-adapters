@@ -215,10 +215,11 @@ decision.
 - **M** Parse: no end event; `completed` when a `step_finish` reason is not `tool-calls`, or on an
   `error` event; final = text of the last message (concatenated per messageID); usage = sum of
   `step_finish` tokens (input + cache read/write, output + reasoning) and cost. `caps.cleanExit`: a
-  killed run can contain a `stop` step, so success also needs exit 0.
+  killed run can contain a `stop` step, so success also needs exit 0, or an exit nobody observed and no
+  stop (pi-projects' lost wrapper, 0.3.2).
 - **R** `length` finish: error "response truncated" (potok, as pi; pi-projects took it as success). A last
   `step_finish` with `tool-calls` is not the end; any other reason but `stop` is an error.
-  `caps.cleanExit` as potok: pi-projects did not require exit 0.
+  `caps.cleanExit` as potok, plus the unobserved exit: pi-projects did not require exit 0.
 - **P** With bash denied, a model searches Code Mode (`execute`) for another way to run shell; the search
   offers `tools.automation.create`, which runs shell later (smoke 2.4.4, DeepSeek). Deny `automation_*` too.
 - **P** `--auto`, `--archived`, `OPENCODE_CONFIG_DIR` (an empty dir drops plugins and MCP; opencode

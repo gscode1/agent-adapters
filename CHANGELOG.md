@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.2 (2026-12-08)
+
+- `decide`: an `Ending` with code and signal both null means the exit was not observed. For a `cleanExit`
+  agent (opencode) a finished answer then counts as `ok` unless a stop is set; before, it fell through to
+  `no_final_event` (pi-projects' lost wrapper, pi-projects PR #348).
+- Corpus unchanged. CLI versions of the recorded corpus: claude 2.1.333, 2.1.337 and 2.1.339, codex 0.174.0,
+  agy 1.5.20 and 1.5.25, opencode 2.4.4, pi 1.8.0.
+
 ## 0.3.1 (2026-12-08)
 
 - `./proc`: `killTree` and `treeGroups` no longer signal root's process group unless root leads it. A root
