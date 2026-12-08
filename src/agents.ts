@@ -100,6 +100,11 @@ const without = (a: string[], flags: string[]): string[] => a.filter((x, i) => !
 const flagValue = (a: string[], flag: string): string | undefined =>
   a.reduce<string | undefined>((v, x, i) => (x === flag ? (a[i + 1] ?? v) : x.startsWith(`${flag}=`) ? x.slice(flag.length + 1) : v), undefined);
 
+// The caller's model and thinking flags go when the package sets its own: a CLI may refuse a repeat (codex -m),
+// and the others take the last one only by chance.
+const callerArgs = (o: CallOptions, model: string[], thinking: string[] = []): string[] =>
+  without(o.args ?? [], [...(o.model ? model : []), ...(o.thinking ? thinking : [])]);
+
 const noLive = (agent: string, o: CallOptions): void => {
   if (o.live) throw new Error(`${agent} has no live mode`);
 };
@@ -173,7 +178,7 @@ const pi: Adapter = {
   caps: { usageScope: "run", schemaFlag: false, cleanExit: false },
   // --session-id creates a missing session, per cwd. pi reads a piped stdin as the prompt, except in rpc mode.
   command: (o) => cmd("pi", [
-    ...(o.live ? ["--mode", "rpc"] : ["-p", "--mode", "json"]), ...(o.args ?? []),
+    ...(o.live ? ["--mode", "rpc"] : ["-p", "--mode", "json"]), ...callerArgs(o, ["--model"], ["--thinking"]),
     ...(o.model ? ["--model", o.model] : []),
     ...(o.thinking ? ["--thinking", o.thinking] : []),
     ...(noSession(o) ? ["--no-session"] : ["--session-id", o.sessionId]),
@@ -244,7 +249,7 @@ const claude: Adapter = {
   caps: { usageScope: "run", schemaFlag: true, cleanExit: false },
   // --verbose: stream-json needs it. --session-id fails on an existing session, --resume on a missing one.
   command: (o) => cmd("claude", [
-    "-p", "--output-format", "stream-json", "--verbose", ...(o.args ?? []),
+    "-p", "--output-format", "stream-json", "--verbose", ...callerArgs(o, ["--model"], ["--effort"]),
     ...(o.model ? ["--model", o.model] : []),
     ...(o.thinking ? ["--effort", o.thinking] : []),
     ...(o.schema ? ["--json-schema", o.schema] : []),
@@ -281,8 +286,8 @@ const codex: Adapter = {
   // codex assigns the thread id, so sessionId is only used to resume. `-`: the prompt is on stdin.
   command: (o) => (noLive("codex", o), noSession(o), cmd("codex", [
     "exec", ...(o.resume ? ["resume"] : []), "--json",
-    // -m may not repeat and beats -c model=, so the caller's goes when model is set.
-    ...(o.model ? [...without(o.args ?? [], ["-m", "--model"]), "-m", o.model] : (o.args ?? [])),
+    // -m may not repeat and beats -c model=. A caller's -c model_reasoning_effort stays: -c carries every config key.
+    ...callerArgs(o, ["-m", "--model"]), ...(o.model ? ["-m", o.model] : []),
     ...(o.thinking ? ["-c", `model_reasoning_effort=${JSON.stringify(o.thinking)}`] : []),
     ...(o.resume ? [o.sessionId] : []), "-",
   ], o, o.prompt)),
@@ -328,7 +333,7 @@ const agy: Adapter = {
   // Live is `agy acp`, which exits with its usage on --model and --effort: they become config options (live.config).
   // A caller's --settings stays: `agy acp` refuses it (1.5.25), and a deny must fail loudly, not vanish (design §3).
   command: (o) => (noSession(o), o.live) ? cmd("agy", ["acp", ...without(o.args ?? [], ["--model", "--effort"])], o, "") : cmd("agy", [
-    "--input-format", "stream-json", "--output-format", "stream-json", ...(o.args ?? []),
+    "--input-format", "stream-json", "--output-format", "stream-json", ...callerArgs(o, ["--model"], ["--effort"]),
     ...(o.model ? ["--model", o.model] : []),
     ...(o.thinking ? ["--effort", o.thinking] : []),
     ...(o.resume ? ["--conversation", o.sessionId] : []), "-p=",
@@ -385,7 +390,7 @@ const opencode: Adapter = {
   // a resume forks it, as a plain --session creates a missing one (callerSession wants exactly that). The file
   // watcher walks / and $HOME first (40 s). Thinking picks the model's variant, so it needs a model.
   command: (o) => (noLive("opencode", o), noSession(o), cmd("opencode", [
-    "run", "--standalone", "--format", "json", ...(o.args ?? []),
+    "run", "--standalone", "--format", "json", ...callerArgs(o, ["-m", "--model"]),
     ...(o.model ? ["-m", o.thinking ? `${o.model}#${o.thinking}` : o.model] : []),
     ...(o.callerSession ? ["--session", o.sessionId] : o.resume ? ["--session", o.sessionId, "--fork"] : []),
   ], o, protect(o.prompt), { OPENCODE_DISABLE_FILEWATCHER: "1" })),

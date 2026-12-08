@@ -114,3 +114,29 @@ test("noSession: pi and claude drop their session flag, the others give a first 
     assert.throws(() => agents[a].command({ ...o, callerSession: true }), /noSession/, a);
   }
 });
+
+test("a set model or thinking strips the caller's flag (both forms); unset, args pass through", () => {
+  const m = ["--model", "x", "--policy", "p", "--model=y"];
+  assert.deepEqual(argv("pi", { ...first, args: m, model: "M" }), ["-p", "--mode", "json", "--policy", "p", "--model", "M", "--session-id", "S"]);
+  assert.deepEqual(argv("claude", { ...first, args: m, model: "M" }),
+    ["-p", "--output-format", "stream-json", "--verbose", "--policy", "p", "--model", "M", "--session-id", "S"]);
+  assert.deepEqual(argv("agy", { ...first, sessionId: "", args: m, model: "M" }),
+    ["--input-format", "stream-json", "--output-format", "stream-json", "--policy", "p", "--model", "M", "-p="]);
+  assert.deepEqual(argv("opencode", { ...first, sessionId: "", args: ["-m", "x", "--policy", "p", "--model=y"], model: "M", thinking: "low" }),
+    ["run", "--standalone", "--format", "json", "--policy", "p", "-m", "M#low"]);
+  // thinking alone strips only the thinking flag; opencode keeps the caller's model, which carries its variant
+  const pt = ["--thinking", "low", "--model", "x", "--thinking=medium"];
+  assert.deepEqual(argv("pi", { ...first, args: pt, thinking: "high" }), ["-p", "--mode", "json", "--model", "x", "--thinking", "high", "--session-id", "S"]);
+  const et = ["--effort=low", "--model", "x", "--effort", "medium"];
+  assert.deepEqual(argv("claude", { ...first, args: et, thinking: "high" }),
+    ["-p", "--output-format", "stream-json", "--verbose", "--model", "x", "--effort", "high", "--session-id", "S"]);
+  assert.deepEqual(argv("agy", { ...first, sessionId: "", args: et, thinking: "high" }),
+    ["--input-format", "stream-json", "--output-format", "stream-json", "--model", "x", "--effort", "high", "-p="]);
+  assert.deepEqual(argv("opencode", { ...first, sessionId: "", args: ["-m", "x#low"], thinking: "high" }), ["run", "--standalone", "--format", "json", "-m", "x#low"]);
+  // codex: -c model_reasoning_effort is not stripped (-c carries every config key)
+  const ct = ["-c", 'model_reasoning_effort="low"', "--model=x"];
+  assert.deepEqual(argv("codex", { ...first, sessionId: "", args: ct, model: "M", thinking: "high" }),
+    ["exec", "--json", "-c", 'model_reasoning_effort="low"', "-m", "M", "-c", 'model_reasoning_effort="high"', "-"]);
+  const all = [...m, ...pt, ...et, "-m", "x", ...ct];
+  for (const a of Object.keys(agents) as AgentName[]) assert.ok(argv(a, { ...first, args: all }).join("\0").includes(all.join("\0")), a);
+});
