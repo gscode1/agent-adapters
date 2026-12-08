@@ -29,7 +29,9 @@ decision.
   `PI_CODING_AGENT_*`, `CODEX_{CI,SESSION_ID,THREAD_ID,TOOL_CALL_ID,VERSION,SANDBOX*}`,
   `ANTIGRAVITY_{AGENT,AGENTAPI_EXE,CONVERSATION_ID,CSRF_TOKEN,LS_ADDRESS,LS_VERSION,SOURCE_METADATA,TRAJECTORY_ID}`,
   `GIT_DIR` and related git variables; sets `GIT_TERMINAL_PROMPT=0`. Keeps logins:
-  `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_*` (not `*_FILE_DESCRIPTOR`), `PI_CODING_AGENT_DIR`,
+  `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_*` (not `*_FILE_DESCRIPTOR`), and from 0.3.4
+  `CLAUDE_CODE_{OAUTH_REFRESH_TOKEN,SKIP_BEDROCK_AUTH,SKIP_VERTEX_AUTH,CLIENT_CERT,CLIENT_KEY,CLIENT_KEY_PASSPHRASE,API_KEY_HELPER_TTL_MS}`
+  (Bedrock/Vertex auth skips, mTLS client certificate, OAuth refresh, apiKeyHelper TTL), `PI_CODING_AGENT_DIR`,
   `PI_CODING_AGENT_SESSION_DIR`. Source: potok `src/proc.ts:84-88`, minus the `OPENCODE_CONFIG*`/
   `OPENCODE_PERMISSION` names (design §8 item 11).
 - **M** Two concurrent runs resuming one session are not refused: pi and claude silently fork the

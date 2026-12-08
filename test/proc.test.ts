@@ -23,6 +23,13 @@ test("agentEnv drops nesting markers and git locations, keeps logins and policy"
   assert.equal(env.GIT_TERMINAL_PROMPT, "0");
 });
 
+test("agentEnv keeps claude's auth and client-certificate variables", () => {
+  const keep = ["CLAUDE_CODE_SKIP_BEDROCK_AUTH", "CLAUDE_CODE_SKIP_VERTEX_AUTH", "CLAUDE_CODE_CLIENT_CERT", "CLAUDE_CODE_CLIENT_KEY",
+    "CLAUDE_CODE_CLIENT_KEY_PASSPHRASE", "CLAUDE_CODE_OAUTH_REFRESH_TOKEN", "CLAUDE_CODE_API_KEY_HELPER_TTL_MS"];
+  const env = agentEnv(Object.fromEntries([...keep, "CLAUDE_CODE_CLIENT_KEY_X"].map((k) => [k, "v"])));
+  assert.deepEqual(Object.keys(env).sort(), [...keep, "GIT_TERMINAL_PROMPT"].sort());
+});
+
 test("killTree kills an agent that ignores SIGTERM and its grandchild in another group", { timeout: 20_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "aa-kill-"));
   try {
