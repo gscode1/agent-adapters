@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.3 (2026-12-08)
+
+- `command()`: when `model` is set, the caller's model flag is stripped from `args` for every agent (pi,
+  claude, agy `--model`; codex, opencode `-m/--model`), in both `--flag v` and `--flag=v` forms; when
+  `thinking` is set, the caller's thinking flag (pi `--thinking`, claude and agy print `--effort`). pi and
+  claude got two `--model` flags before (pi-projects). A caller's codex `-c model_reasoning_effort=…` stays.
+  Unset, `args` pass through untouched: every call without such a pair gives the same argv as 0.3.2.
+- Corpus unchanged. CLI versions of the recorded corpus: claude 2.1.333, 2.1.337 and 2.1.339, codex 0.174.0,
+  agy 1.5.20 and 1.5.25, opencode 2.4.4, pi 1.8.0.
+
 ## 0.3.2 (2026-12-08)
 
 - `decide`: an `Ending` with code and signal both null means the exit was not observed. For a `cleanExit`

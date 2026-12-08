@@ -53,14 +53,18 @@ module with one recorded corpus fixes that.
   `--permission-mode`, `--allowedTools`, `--tools`, `--setting-sources`, `OPENCODE_CONFIG_CONTENT`.
 - Mechanics do emit what parse or kill correctness needs, even if it looks like policy: claude
   `--verbose`, opencode `--standalone`, `OPENCODE_DISABLE_FILEWATCHER=1`.
-- `args` go before the model and session flags, so the caller's model wins. For codex the package
-  strips `-m/--model` from `args` when `model` is set (`-m` cannot repeat and beats `-c`).
+- `args` go before the model and session flags. When `model` is set, the package strips the caller's
+  model flag from `args` for every agent (pi, claude, agy `--model`; codex, opencode `-m/--model`); when
+  `thinking` is set, the caller's thinking flag (pi `--thinking`, claude and agy `--effort`). Both
+  `--flag v` and `--flag=v` go. So `model` and `thinking` win with exactly one flag each (codex `-m`
+  cannot repeat; pi and claude took the last only by chance). Unset, `args` pass through untouched. A
+  caller's codex `-c model_reasoning_effort=…` stays: `-c` carries every config key.
 - Knowledge about policy (agy deny kinds, codex `-c` keys on resume, claude hooks) is shared as text in
   `docs/agents.md`, not as presets. Reconsider presets only when two consumers carry the same fragment
   for a month.
 - ACP: the agent's ACP argv refuses some print flags (`agy acp` exits on `--model`, `--effort`,
   `--settings`). The package turns model and thinking into ACP config options and strips the model and
-  effort flags from `args` (as codex `-m`). It never strips `--settings`: a caller's deny must fail
+  effort flags from `args` (also when `model` and `thinking` are unset). It never strips `--settings`: a caller's deny must fail
   loudly, not vanish.
 
 ## 4. Contract (v0.3)
@@ -312,3 +316,5 @@ earlier callers see. Anything that does not fit a seam is a breaking change and 
 16. An `Ending` with code and signal both null means the exit was not observed. For a `cleanExit` agent a
     finished answer then stands unless a stop is set (pi-projects' lost wrapper; potok never passes it
     without `spawnError`). 0.3.2 (Fable, accepted by the coordinator, 2026-12-08).
+17. The package strips the caller's model/thinking flags from `args` when `model`/`thinking` is set
+    (§3); a call with both gives one flag where it gave two. 0.3.3 (operator, 2026-12-08).

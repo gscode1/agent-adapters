@@ -48,7 +48,7 @@ decision.
 
 - **M** Print: `pi -p --mode json --session-id <id> [--model m] [--thinking t]`, prompt on stdin (pi
   reads a piped stdin as the prompt outside rpc mode). `--session-id` creates the session if missing,
-  per cwd.
+  per cwd. A caller's `--model`/`--thinking` is stripped when `model`/`thinking` is set.
 - **M** On a resume of a missing session pi prints `Warning: No project session found with id '<id>';
   creating a new session with that id.` on stderr and runs on. It prints the same on **every first
   run** too, so it is an error only when the caller says `resume` (`session_lost`). Match per line,
@@ -91,7 +91,7 @@ decision.
   (--session-id|--resume) <id>`, prompt on stdin. `--session-id` fails on an existing session,
   `--resume` fails on a missing one, so the caller's `resume` must be right (pi-projects checks
   `~/.claude/projects/*/<id>.jsonl`, or `$CLAUDE_CONFIG_DIR`). Flags are variadic: a prompt in argv
-  needs `--`.
+  needs `--`. A caller's `--model`/`--effort` is stripped when `model`/`thinking` is set.
 - **M** Parse: every `result` event counts (a background task adds a later one); `final` = all result
   texts joined, `answer` = the last. `is_error` decides, not `subtype` (an unknown model gives
   `subtype: "success"` with `is_error: true`). Cost = sum of
@@ -128,7 +128,8 @@ decision.
 
 - **M** `codex exec [resume] --json [-m m | -c model="m"] [-c model_reasoning_effort="t"] [<thread id>] -`,
   prompt on stdin (`-`). `exec resume` has no `-s`, so sandbox settings go through `-c`. `-m` cannot
-  repeat and beats `-c model=…`; strip `-m/--model` from caller `args` when `model` is set. Caller
+  repeat and beats `-c model=…`; strip `-m/--model` from caller `args` when `model` is set. A caller's
+  `-c model_reasoning_effort=…` is not stripped (`-c` carries every key). Caller
   `args` must be valid for both `exec` and `exec resume`.
 - **M** codex assigns the session id: `thread.started.thread_id`.
 - **M** Parse: answer = last `item.completed` `agent_message`; `turn.completed` = completed + usage;
@@ -153,7 +154,8 @@ decision.
 
 - **M** `agy --input-format stream-json --output-format stream-json [--model m] [--effort t]
   [--conversation <id>] -p=`; stdin is one line `{"event":"user","message":{"role":"user","content":…}}`
-  (plain piped stdin is ignored). A bare `-p` takes the next argument, hence `-p=` last.
+  (plain piped stdin is ignored). A bare `-p` takes the next argument, hence `-p=` last. A caller's
+  `--model`/`--effort` is stripped when `model`/`thinking` is set.
 - **M** Events use the key `event`, not `type`, and nest the payload under their name. agy assigns the
   id: `init` arrives first with it, so a killed run still has one.
 - **M** Parse: `result` ends the call. `result.usage` is cumulative over the conversation, so sum this
@@ -208,7 +210,7 @@ decision.
 - **M** `opencode run --standalone --format json [-m m[#effort]] [--session <id> --fork]`, env
   `OPENCODE_DISABLE_FILEWATCHER=1`, prompt on stdin. `--standalone` keeps the run killable (the shared
   background service escapes kills). The filewatcher walks `/` and `$HOME` (~40 s). Thinking is a model
-  variant `model#effort`, dropped without a model.
+  variant `model#effort`, dropped without a model. A caller's `-m/--model` is stripped when `model` is set.
 - **M** Sessions, default scheme (potok): opencode assigns the id; resume with `--session <id> --fork`;
   a missing session fails with "Session not found". `callerSession` (pi-projects, 0.2): `--session
   ses_<hex>` on every call, which creates a missing session silently. Ids must start with `ses`.
