@@ -119,10 +119,13 @@ function anyAlive(targets: Iterable<number>): boolean {
 // the agent dies its children belong to pid 1 and can no longer be found from it. `root` should lead its own
 // group (spawned with `detached: true`); if it does not, it and its descendants in that group are killed by pid
 // and the group itself, the caller's, is left alone. Group `root` exists only if root leads it, so adding it is
-// safe; it and root's pid cover a failed `ps`, detached or not. Pid 0, 1 and the caller's own are refused.
+// safe. When `ps` lists nothing (it failed, or root is gone and its pid unused), root's pid is signalled as well, so a
+// non-detached root still dies; a listed root is already covered, and a pid seen alive is never guessed at.
+// Pid 0, 1 and the caller's own are refused.
 export async function killTree(root: number, graceMs = 2000): Promise<void> {
   if (!safeRoot(root)) return;
-  const targets = treeTargets(root).add(-root).add(root);
+  const found = treeTargets(root);
+  const targets = (found.size ? found : found.add(root)).add(-root);
   signal(targets, "SIGTERM");
   const until = Date.now() + graceMs;
   while (Date.now() < until && anyAlive(targets)) await new Promise((r) => setTimeout(r, 100));
