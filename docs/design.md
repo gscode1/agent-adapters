@@ -138,7 +138,7 @@ export interface Fold {          // one per run
 export interface Caps {
   usageScope: "run" | "session"; // "session": the CLI reports only a session total (codex)
   schemaFlag: boolean;           // the CLI checks a schema itself; else the caller adds its own prompt suffix
-  cleanExit: boolean;            // the final event does not count when the agent exits non-zero, by a signal, or after a stop (opencode)
+  cleanExit: boolean;            // the final event does not count when the agent exits non-zero, by a signal, or unobserved with a stop (opencode)
 }
 
 export interface StdinLive {       // pi (rpc), claude (stream-json input)
