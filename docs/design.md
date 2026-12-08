@@ -196,7 +196,8 @@ export function decide(agent: AgentName, o: { resume: boolean }, end: Ending, p:
   stop reason = "the run ended with reason <r>", a JSON-RPC error = its message, else "ACP error".
 - `./proc` exports: `agentEnv(base?)`, `treeGroups`, `killTree(pid, graceMs?)`, `keepAwake`; from 0.2
   `isPidAlive(pid)`, `processStart(pid)`, `isSameProcess(pid, start)` (not for kills), `isProvenProcess(pid,
-  start)` (for kill paths), `claudeSessionExists(sessionId, home?, configDir?)` (I/O, so not in `command()`);
+  start)` (for kill paths), `claudeSessionExists(sessionId, home?, configDir?)` (I/O, so not in `command()`; false for an empty id, one
+  with `/`, `\` or `..`, or an unreadable folder);
   from 0.3 `cleanAgyConversation(id, { bin?, cwd?, env?, timeoutMs? })`: `<bin> conversations clean --yes <id>`
   (defaults `agy`, `agentEnv()`, 10 s, SIGKILL on timeout). An id not matching `^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$`
   is refused before any spawn (without an id agy deletes every conversation). Never rejects: null when deleted,
