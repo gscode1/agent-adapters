@@ -53,6 +53,11 @@ Reference repos, checked out as siblings of this repo (read-only from here; neve
 - Tests use recorded fixtures, a fake agent script and temp dirs. No real agent CLI, no login, no fixed
   ports, no paths outside a temp dir, no real clock for deadlines. Every test has a timeout.
 - Real CLIs run only in `scripts/smoke.mjs`, by hand, never in CI.
+- `agent-versions.json` holds, per agent, the version whose release notes were last checked against the
+  package; `fixtures/versions.json` says which version recorded each fixture. The potok workflow
+  `.potok/agent_releases.yaml` reads newer release notes, opens an issue per change needed and a PR raising
+  the entries that need none (`potok run .potok/agent_releases.yaml --input mode=create`). A fix PR for a
+  newer release raises its agent's entry.
 
 ## Fixtures
 
