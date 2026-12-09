@@ -96,10 +96,16 @@ steps:
       verified; at most 300 words.
       Return one agents entry for claude (verdict no_change or change_needed) and issues for claude only,
       none if nothing changed.
+      Also return `checked`: the facts you relied on, each as `file:line - what the code does there`
+      with the release note line and version it answers. Read the code before you claim no change;
+      an empty `checked` is not an acceptable answer.
     output_schema:
       type: object
-      required: [agents, issues]
+      required: [agents, issues, checked]
       properties:
+        checked:
+          type: array
+          items: { type: string }
         agents:
           type: array
           items:
@@ -158,10 +164,16 @@ steps:
       verified; at most 300 words.
       Return one agents entry for pi (verdict no_change or change_needed) and issues for pi only,
       none if nothing changed.
+      Also return `checked`: the facts you relied on, each as `file:line - what the code does there`
+      with the release note line and version it answers. Read the code before you claim no change;
+      an empty `checked` is not an acceptable answer.
     output_schema:
       type: object
-      required: [agents, issues]
+      required: [agents, issues, checked]
       properties:
+        checked:
+          type: array
+          items: { type: string }
         agents:
           type: array
           items:
@@ -220,10 +232,16 @@ steps:
       verified; at most 300 words.
       Return one agents entry for codex (verdict no_change or change_needed) and issues for codex only,
       none if nothing changed.
+      Also return `checked`: the facts you relied on, each as `file:line - what the code does there`
+      with the release note line and version it answers. Read the code before you claim no change;
+      an empty `checked` is not an acceptable answer.
     output_schema:
       type: object
-      required: [agents, issues]
+      required: [agents, issues, checked]
       properties:
+        checked:
+          type: array
+          items: { type: string }
         agents:
           type: array
           items:
@@ -282,10 +300,16 @@ steps:
       verified; at most 300 words.
       Return one agents entry for agy (verdict no_change or change_needed) and issues for agy only,
       none if nothing changed.
+      Also return `checked`: the facts you relied on, each as `file:line - what the code does there`
+      with the release note line and version it answers. Read the code before you claim no change;
+      an empty `checked` is not an acceptable answer.
     output_schema:
       type: object
-      required: [agents, issues]
+      required: [agents, issues, checked]
       properties:
+        checked:
+          type: array
+          items: { type: string }
         agents:
           type: array
           items:
@@ -344,10 +368,16 @@ steps:
       verified; at most 300 words.
       Return one agents entry for opencode (verdict no_change or change_needed) and issues for opencode only,
       none if nothing changed.
+      Also return `checked`: the facts you relied on, each as `file:line - what the code does there`
+      with the release note line and version it answers. Read the code before you claim no change;
+      an empty `checked` is not an acceptable answer.
     output_schema:
       type: object
-      required: [agents, issues]
+      required: [agents, issues, checked]
       properties:
+        checked:
+          type: array
+          items: { type: string }
         agents:
           type: array
           items:
