@@ -65,6 +65,8 @@ steps:
     model: freellmapi/auto
     permission: read
     timeout: 20m
+    # The free endpoint behind freellmapi/auto answers 504 now and then; a retry is a fresh session.
+    attempts: 2
     prompt: |
       This repo is @gscode1/agent-adapters: it drives headless coding-agent CLIs (claude, pi, codex, agy,
       opencode) for three consumers, potok, pi-projects and pi-tick. New versions of claude came out.
@@ -133,6 +135,8 @@ steps:
     model: freellmapi/auto
     permission: read
     timeout: 20m
+    # The free endpoint behind freellmapi/auto answers 504 now and then; a retry is a fresh session.
+    attempts: 2
     prompt: |
       This repo is @gscode1/agent-adapters: it drives headless coding-agent CLIs (claude, pi, codex, agy,
       opencode) for three consumers, potok, pi-projects and pi-tick. New versions of pi came out.
@@ -201,6 +205,8 @@ steps:
     model: freellmapi/auto
     permission: read
     timeout: 20m
+    # The free endpoint behind freellmapi/auto answers 504 now and then; a retry is a fresh session.
+    attempts: 2
     prompt: |
       This repo is @gscode1/agent-adapters: it drives headless coding-agent CLIs (claude, pi, codex, agy,
       opencode) for three consumers, potok, pi-projects and pi-tick. New versions of codex came out.
@@ -269,6 +275,8 @@ steps:
     model: freellmapi/auto
     permission: read
     timeout: 20m
+    # The free endpoint behind freellmapi/auto answers 504 now and then; a retry is a fresh session.
+    attempts: 2
     prompt: |
       This repo is @gscode1/agent-adapters: it drives headless coding-agent CLIs (claude, pi, codex, agy,
       opencode) for three consumers, potok, pi-projects and pi-tick. New versions of agy came out.
@@ -337,6 +345,8 @@ steps:
     model: freellmapi/auto
     permission: read
     timeout: 20m
+    # The free endpoint behind freellmapi/auto answers 504 now and then; a retry is a fresh session.
+    attempts: 2
     prompt: |
       This repo is @gscode1/agent-adapters: it drives headless coding-agent CLIs (claude, pi, codex, agy,
       opencode) for three consumers, potok, pi-projects and pi-tick. New versions of opencode came out.
