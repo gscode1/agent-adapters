@@ -1,4 +1,4 @@
-# New releases of the agent CLIs -> pi (a local model) reads their notes against this package and docs/agents.md -> gh opens
+# New releases of the agent CLIs -> pi (the freellmapi model) reads their notes against this package and docs/agents.md -> gh opens
 # an issue per change needed and a pull request that raises agent-versions.json (release notes checked through)
 # for the agents that need none; a push notification lists what was made. A shell step finds what is newer than
 # agent-versions.json first, so with nothing new no agent runs. Versions already analysed are cached in
@@ -60,9 +60,9 @@ steps:
 
   - id: analyze_claude
     if: steps.fanout.output.claude == true
-    # The operator's local model (pi provider local-mac, 99K context, no reasoning levels, hence no `thinking`).
+    # The operator's hosted model (pi provider freellmapi; `auto` picks one, so no `thinking` level is set).
     agent: pi
-    model: local-mac/Inkling-2-Mini-oQ4e-mtp
+    model: freellmapi/auto
     permission: read
     timeout: 20m
     prompt: |
@@ -124,7 +124,7 @@ steps:
   - id: analyze_pi
     if: steps.fanout.output.pi == true
     agent: pi
-    model: local-mac/Inkling-2-Mini-oQ4e-mtp
+    model: freellmapi/auto
     permission: read
     timeout: 20m
     prompt: |
@@ -186,7 +186,7 @@ steps:
   - id: analyze_codex
     if: steps.fanout.output.codex == true
     agent: pi
-    model: local-mac/Inkling-2-Mini-oQ4e-mtp
+    model: freellmapi/auto
     permission: read
     timeout: 20m
     prompt: |
@@ -248,7 +248,7 @@ steps:
   - id: analyze_agy
     if: steps.fanout.output.agy == true
     agent: pi
-    model: local-mac/Inkling-2-Mini-oQ4e-mtp
+    model: freellmapi/auto
     permission: read
     timeout: 20m
     prompt: |
@@ -310,7 +310,7 @@ steps:
   - id: analyze_opencode
     if: steps.fanout.output.opencode == true
     agent: pi
-    model: local-mac/Inkling-2-Mini-oQ4e-mtp
+    model: freellmapi/auto
     permission: read
     timeout: 20m
     prompt: |
