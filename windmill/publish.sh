@@ -17,7 +17,8 @@ secret=$(wmvar u/gs/litellm_key)
 # Skips an issue whose title is already in the repo, open or closed, so a rerun after a failure opens none twice.
 jq -c '.analysis.issues // [] | .[]' "$work/review.json" > "$work/issues"
 while read -r i <&3; do
-  title=$(printf '%s' "$i" | jq -r '"\(.agent) \(.version): \(.title)"')
+  # The agent sometimes repeats "<agent> <version>:" in its title.
+  title=$(printf '%s' "$i" | jq -r '"\(.agent) \(.version): " as $p | $p + (.title | ltrimstr($p))')
   body=$(printf '%s' "$i" | jq -r --arg run "$run" '"\(.body)\n\n---\nFound by the Windmill flow agent_releases, run \($run), from the \(.agent) \(.version) release notes. Written by an agent: check before acting."')
   # A steered agent could read secrets into its answer (its read tools are not confined to the repo).
   if printf '%s\n%s\n' "$title" "$body" | grep -qF "$secret" ||
