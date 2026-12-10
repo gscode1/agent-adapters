@@ -130,7 +130,8 @@
               "expr": "results.publish.created"
             }
           }
-        }
+        },
+        "continue_on_error": true
       },
       {
         "id": "check",
