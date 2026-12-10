@@ -35,7 +35,8 @@ while read -r i <&3; do
   fi
 done 3< "$work/issues"
 
-versions=$(jq -c '[.analysis.agents // [] | .[] | select(.verdict == "no_change") | .agent] as $ok
+versions=$(jq -c '(.analysis.agents // []) as $v
+  | ([$v[] | select(.verdict == "no_change") | .agent] - [$v[] | select(.verdict == "change_needed") | .agent]) as $ok
   | [.find.agents[] | select(.new != [] and (.agent | IN($ok[]))) | {(.agent): .latest}] | add // {}' "$work/review.json")
 if [ "$versions" != '{}' ]; then
   list=$(printf '%s' "$versions" | jq -r 'to_entries | map("\(.key) \(.value)") | join(", ")')

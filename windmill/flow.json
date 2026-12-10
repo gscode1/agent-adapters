@@ -6,34 +6,167 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
-      "dry_run": {"type": "boolean", "default": true, "description": "Print issues and the bump in the job log; publish nothing, keep the cache"}
+      "dry_run": {
+        "type": "boolean",
+        "default": true,
+        "description": "Print issues and the bump in the job log; publish nothing, keep the cache"
+      }
     },
     "required": []
   },
   "value": {
     "modules": [
-      {"id": "read_token", "value": {"type": "script", "path": "u/gs/agent_releases_gh_token",
-        "input_transforms": {"mode": {"type": "static", "value": "ro"}}}},
-      {"id": "review", "value": {"type": "script", "path": "u/gs/agent_releases_review", "input_transforms": {}}},
-      {"id": "write_token", "skip_if": {"expr": "flow_input.dry_run !== false || !results.review.find.any"},
-        "value": {"type": "script", "path": "u/gs/agent_releases_gh_token",
-          "input_transforms": {"mode": {"type": "static", "value": "rw"}}}},
-      {"id": "publish", "skip_if": {"expr": "!results.review.find.any"},
-        "value": {"type": "script", "path": "u/gs/agent_releases_publish", "input_transforms": {
-          "review": {"type": "javascript", "expr": "JSON.stringify(results.review)"},
-          "dry_run": {"type": "javascript", "expr": "flow_input.dry_run !== false"}}}},
-      {"id": "notify", "skip_if": {"expr": "!results.publish?.created"},
-        "value": {"type": "script", "path": "u/gs/ntfy_send", "input_transforms": {
-          "title": {"type": "static", "value": "agent_releases"},
-          "message": {"type": "javascript", "expr": "results.publish.created"}}}},
-      {"id": "check", "value": {"type": "rawscript", "language": "bash",
-        "content": "errors=\"$1\"\n[ -z \"$errors\" ] || { echo \"$errors\" >&2; exit 1; }\necho ok",
-        "input_transforms": {"errors": {"type": "javascript",
-          "expr": "results.review.find.errors.map(e => e.agent + ': ' + e.error).join('; ')"}}}}
+      {
+        "id": "read_token",
+        "value": {
+          "type": "script",
+          "path": "u/gs/agent_releases_gh_token",
+          "input_transforms": {
+            "mode": {
+              "type": "static",
+              "value": "ro"
+            }
+          }
+        }
+      },
+      {
+        "id": "each",
+        "value": {
+          "type": "forloopflow",
+          "parallel": true,
+          "skip_failures": true,
+          "iterator": {
+            "type": "static",
+            "value": [
+              "claude",
+              "pi",
+              "codex",
+              "agy",
+              "opencode"
+            ]
+          },
+          "modules": [
+            {
+              "id": "review",
+              "value": {
+                "type": "script",
+                "path": "u/gs/agent_releases_review",
+                "input_transforms": {
+                  "agent": {
+                    "type": "javascript",
+                    "expr": "flow_input.iter.value"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "collect",
+        "value": {
+          "type": "rawscript",
+          "language": "bash",
+          "content": "results=\"$1\"\n# A failed iteration returns an error object: its agent is reported, and left out so publish does not cache it.\nprintf '%s' \"$results\" | jq '[\"claude\", \"pi\", \"codex\", \"agy\", \"opencode\"] as $names\n  | [.[] | select(.agent)] as $ok\n  | {find: {any: any($ok[]; .new != []), agents: [$ok[] | del(.analysis)],\n      errors: [($names - [$ok[].agent])[] | {agent: ., error: \"review failed\"}]},\n     analysis: {agents: [$ok[] | .analysis.agents // [] | .[]], issues: [$ok[] | .analysis.issues // [] | .[]]}}' > result.json",
+          "input_transforms": {
+            "results": {
+              "type": "javascript",
+              "expr": "JSON.stringify(results.each)"
+            }
+          }
+        }
+      },
+      {
+        "id": "write_token",
+        "skip_if": {
+          "expr": "flow_input.dry_run !== false || !results.collect.find.any"
+        },
+        "value": {
+          "type": "script",
+          "path": "u/gs/agent_releases_gh_token",
+          "input_transforms": {
+            "mode": {
+              "type": "static",
+              "value": "rw"
+            }
+          }
+        }
+      },
+      {
+        "id": "publish",
+        "skip_if": {
+          "expr": "!results.collect.find.any"
+        },
+        "value": {
+          "type": "script",
+          "path": "u/gs/agent_releases_publish",
+          "input_transforms": {
+            "review": {
+              "type": "javascript",
+              "expr": "JSON.stringify(results.collect)"
+            },
+            "dry_run": {
+              "type": "javascript",
+              "expr": "flow_input.dry_run !== false"
+            }
+          }
+        }
+      },
+      {
+        "id": "notify",
+        "skip_if": {
+          "expr": "!results.publish?.created"
+        },
+        "value": {
+          "type": "script",
+          "path": "u/gs/ntfy_send",
+          "input_transforms": {
+            "title": {
+              "type": "static",
+              "value": "agent_releases"
+            },
+            "message": {
+              "type": "javascript",
+              "expr": "results.publish.created"
+            }
+          }
+        }
+      },
+      {
+        "id": "check",
+        "value": {
+          "type": "rawscript",
+          "language": "bash",
+          "content": "errors=\"$1\"\n[ -z \"$errors\" ] || { echo \"$errors\" >&2; exit 1; }\necho ok",
+          "input_transforms": {
+            "errors": {
+              "type": "javascript",
+              "expr": "results.collect.find.errors.map(e => e.agent + ': ' + e.error).join('; ')"
+            }
+          }
+        }
+      }
     ],
-    "failure_module": {"id": "failure", "value": {"type": "script", "path": "u/gs/ntfy_send", "input_transforms": {
-      "title": {"type": "static", "value": "agent_releases failed"},
-      "priority": {"type": "static", "value": 4},
-      "message": {"type": "javascript", "expr": "(error.step_id ?? '') + ': ' + (error.message ?? 'failed')"}}}}
+    "failure_module": {
+      "id": "failure",
+      "value": {
+        "type": "script",
+        "path": "u/gs/ntfy_send",
+        "input_transforms": {
+          "title": {
+            "type": "static",
+            "value": "agent_releases failed"
+          },
+          "priority": {
+            "type": "static",
+            "value": 4
+          },
+          "message": {
+            "type": "javascript",
+            "expr": "(error.step_id ?? '') + ': ' + (error.message ?? 'failed')"
+          }
+        }
+      }
+    }
   }
 }

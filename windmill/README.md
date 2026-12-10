@@ -11,7 +11,7 @@ These files are the source. Windmill does not sync from git: after a change, pas
 | --- | --- | --- |
 | `flow.json` | flow `u/gs/agent_releases` | |
 | `gh_token.sh` | script `u/gs/agent_releases_gh_token` | timeout 2 min |
-| `review.sh` | script `u/gs/agent_releases_review` | timeout 1 h; restrict the job token to `variables:read:u/gs/agent_releases_gh_token,u/gs/agent_releases_cache,u/gs/litellm_key` |
+| `review.sh` | script `u/gs/agent_releases_review`, one parallel job per agent | timeout 1 h; restrict the job token to `variables:read:u/gs/agent_releases_gh_token,u/gs/agent_releases_cache,u/gs/litellm_key` |
 | `publish.sh` | script `u/gs/agent_releases_publish` | timeout 10 min |
 
 Notifications use the shared script `u/gs/ntfy_send` (source in `gscode1/argo-c2`, `applications/windmill/scripts/`).
