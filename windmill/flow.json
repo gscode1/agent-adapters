@@ -1,0 +1,39 @@
+{
+  "path": "u/gs/agent_releases",
+  "summary": "New agent CLI releases checked against gscode1/agent-adapters",
+  "description": "Source: windmill/ in gscode1/agent-adapters. Opens an issue per change needed and a pull request raising agent-versions.json for the agents that need none. dry_run publishes nothing.",
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "dry_run": {"type": "boolean", "default": true, "description": "Print issues and the bump in the job log; publish nothing, keep the cache"}
+    },
+    "required": []
+  },
+  "value": {
+    "modules": [
+      {"id": "read_token", "value": {"type": "script", "path": "u/gs/agent_releases_gh_token",
+        "input_transforms": {"mode": {"type": "static", "value": "ro"}}}},
+      {"id": "review", "value": {"type": "script", "path": "u/gs/agent_releases_review", "input_transforms": {}}},
+      {"id": "write_token", "skip_if": {"expr": "flow_input.dry_run !== false || !results.review.find.any"},
+        "value": {"type": "script", "path": "u/gs/agent_releases_gh_token",
+          "input_transforms": {"mode": {"type": "static", "value": "rw"}}}},
+      {"id": "publish", "skip_if": {"expr": "!results.review.find.any"},
+        "value": {"type": "script", "path": "u/gs/agent_releases_publish", "input_transforms": {
+          "review": {"type": "javascript", "expr": "JSON.stringify(results.review)"},
+          "dry_run": {"type": "javascript", "expr": "flow_input.dry_run !== false"}}}},
+      {"id": "notify", "skip_if": {"expr": "!results.publish?.created"},
+        "value": {"type": "script", "path": "u/gs/ntfy_send", "input_transforms": {
+          "title": {"type": "static", "value": "agent_releases"},
+          "message": {"type": "javascript", "expr": "results.publish.created"}}}},
+      {"id": "check", "value": {"type": "rawscript", "language": "bash",
+        "content": "errors=\"$1\"\n[ -z \"$errors\" ] || { echo \"$errors\" >&2; exit 1; }\necho ok",
+        "input_transforms": {"errors": {"type": "javascript",
+          "expr": "results.review.find.errors.map(e => e.agent + ': ' + e.error).join('; ')"}}}}
+    ],
+    "failure_module": {"id": "failure", "value": {"type": "script", "path": "u/gs/ntfy_send", "input_transforms": {
+      "title": {"type": "static", "value": "agent_releases failed"},
+      "priority": {"type": "static", "value": 4},
+      "message": {"type": "javascript", "expr": "(error.step_id ?? '') + ': ' + (error.message ?? 'failed')"}}}}
+  }
+}

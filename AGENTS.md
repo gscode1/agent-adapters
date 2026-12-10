@@ -57,7 +57,8 @@ Reference repos, checked out as siblings of this repo (read-only from here; neve
   package; `fixtures/versions.json` says which version recorded each fixture. The potok workflow
   `.potok/agent_releases.yaml` reads newer release notes, opens an issue per change needed and a PR raising
   the entries that need none (`potok run .potok/agent_releases.yaml --input mode=create`). A fix PR for a
-  newer release raises its agent's entry.
+  newer release raises its agent's entry. The Windmill flow
+  `u/gs/agent_releases` (`windmill/`) does the same and is replacing the potok workflow.
 
 ## Fixtures
 
